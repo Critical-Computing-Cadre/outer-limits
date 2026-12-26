@@ -1,0 +1,28 @@
+{
+  "name": "outer-limits",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Controlled experiments on real social media sites, in the participant's own browser",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Critical-Computing-Cadre/outer-limits.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^24.19.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

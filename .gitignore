@@ -1,0 +1,24 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.local
+.vite/
+
+# Worktrees Claude Code makes for background agents.
+.claude/worktrees/
+
+# Scratch files from planning tools.
+.superpowers/
+
+# What a failed browser test saw.
+test-results/
+playwright-report/
+
+# What CDK builds before a deploy.
+cdk.out/
+
+# What `pnpm study export` writes. It holds people's words.
+exports/
