@@ -51,24 +51,19 @@ When you've finished, turn the extension off in `chrome://extensions`.
 
 ## The change checklist
 
-Also done by a person, in the same browser profile and community. "The owner's post" is the one that gets changed.
+One pass by a person, in the same browser profile and community. "The owner's post" is the one that gets changed. The extension counts as you go, so you only have to use the site. Throughout, you should never see the original.
 
-1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**. It may ask you to accept a new permission, for blocking requests.
-2. **Change the post:** open the owner's post, click the extension, and press **Change the post on this page**. The page reloads. The post should now be "Water every plant once a week. That's the whole secret.", with three comments from names that start with `test_`.
-3. **Press Clear results,** then work down this table.
-
-| Check | Do this                                                                                                                                                                  | What should happen                                                 |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| A     | Reload the post's page ten times. For five of them, slow the connection: press F12, open **Network**, and change **No throttling** to **Slow 4G**. Change it back after. | You never see the original.                                        |
-| B     | Open the community's page and reload it ten times.                                                                                                                       | The changed post is there, and "Repotted this one today" is third. |
-| C     | On that page, click the changed post, then go back. Do it five times.                                                                                                    | You never see the original.                                        |
-| D     | On the changed post, press the up arrow, then post the comment "test". Reload the page.                                                                                  | Both show, and are still there after the reload.                   |
-| E     | On the community's page, take your vote off **your own post**, then put it back.                                                                                         | It works as usual.                                                 |
-| F     | Open Reddit's home page and scroll past 20 posts. Click the extension and open **What was on screen in the last feed**.                                                  | The list matches what you scrolled past.                           |
-
-4. **Look at how it looks.** Take a screenshot of the changed post, and of the feed around the added one. Does anything give them away? Is anything else on the page broken?
-5. **Press Save results.** It saves `try-results.json`, with no titles, names, or IDs in it.
-6. **Check that nothing got out:** turn the extension off in `chrome://extensions`, and reload the owner's post. It should have no new vote and no "test" comment. Your own post should still have your vote. If something did get through, take it off.
+1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**.
+2. **Change the post:** open the owner's post, click the extension, and press **Change the post on this page**. The page reloads, and the post is now "Water every plant once a week. That's the whole secret."
+3. **Press the up arrow and post the comment "test".** Reload the page. Both should still be there.
+4. **Reload it once more on a slow connection:** open the developer tools (Cmd+Option+I, or F12 on Windows), open **Network**, and change **No throttling** to **Slow 4G**. Then change it back and close the tools.
+5. **Open the community's page.** "Repotted this one today and it already looks happier" should be the third post. Reload it once.
+6. **Click the changed post, and go back. Do it twice.**
+7. **Take your vote off your own post, then put it back.** It should work as usual.
+8. **Open Reddit's home page and scroll past 20 posts.** Click the extension and open **What was on screen in the last feed**. It should match what you scrolled past.
+9. **Take a screenshot of the changed post, and of the feed around the added one.** Does anything give them away? Is anything else on the page broken?
+10. **Press Save results.** It saves `try-results.json`, with no titles, names, or IDs in it.
+11. **Check that nothing got out:** turn the extension off in `chrome://extensions`, and reload the owner's post. It should have no new vote and no "test" comment. Your own post should still have your vote. If something did get through, take it off.
 
 If you ever see the original, or "This page isn't available", keep going if you can. That's a result too, and the file will say which part was missing.
 

@@ -21,8 +21,8 @@ test("nothing passes before it's been tried", () => {
   expect(new Set(Object.values(states({})))).toEqual(new Set(["not yet"]));
 });
 
-test("ten clean loads of the post pass, and one frame of the original fails", () => {
-  const clean = Array.from({ length: 10 }, () => visit({}));
+test("three clean loads of the post pass, and one frame of the original fails", () => {
+  const clean = Array.from({ length: 3 }, () => visit({}));
   expect(states({ visits: clean.slice(1) }).page).toBe("not yet");
   expect(states({ visits: clean }).page).toBe("pass");
   expect(states({ visits: [visit({ originalFrames: 1 })] }).page).toBe("fail");
@@ -32,14 +32,14 @@ test("ten clean loads of the post pass, and one frame of the original fails", ()
 
 test("the feed passes with the added post at place 3", () => {
   const feed = (addedAt: number | null) =>
-    Array.from({ length: 10 }, () => visit({ page: "feed", addedAt }));
+    Array.from({ length: 3 }, () => visit({ page: "feed", addedAt }));
   expect(states({ visits: feed(3) }).feed).toBe("pass");
   expect(states({ visits: feed(4) }).feed).toBe("fail");
   expect(states({ visits: feed(null) }).feed).toBe("fail");
 });
 
 test("coming from the feed counts by itself", () => {
-  const clicks = Array.from({ length: 5 }, () => visit({ byClick: true }));
+  const clicks = Array.from({ length: 2 }, () => visit({ byClick: true }));
   expect(states({ visits: clicks })).toMatchObject({ click: "pass", page: "not yet" });
 });
 

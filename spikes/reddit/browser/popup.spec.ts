@@ -36,7 +36,7 @@ test("marks the open post as changed, shows the results, and puts everything bac
 
   await popup.reload();
   await expect(popup.getByText("One post is changed")).toBeVisible();
-  await expect(popup.getByText("1 of 10 times, 0 went wrong")).toBeVisible();
+  await expect(popup.getByText("1 of 3 times, 0 went wrong")).toBeVisible();
   await expect(popup.getByText("1 caught, 0 got out")).toBeVisible();
 
   const [file] = await Promise.all([

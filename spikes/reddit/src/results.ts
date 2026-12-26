@@ -12,8 +12,9 @@ export type Line = {
   detail: string;
 };
 
-const LOADS = 10;
-const CLICKS = 5;
+// Few enough for one short pass by hand. The stand-in is where the same page is loaded many times.
+const LOADS = 3;
+const CLICKS = 2;
 const SCROLL = 20;
 
 /** One line for each check the extension can make by itself. */
