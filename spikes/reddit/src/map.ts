@@ -1,0 +1,47 @@
+// Where things are on modern Reddit, from reports made on 2026-12-26 in Chrome, with one account.
+// Reddit changes, and may show other people something else. The README says what we learned.
+
+/** Selectors. Each part of a post is inside the post, though some are inside its shadow root. */
+export const PAGE = {
+  post: "shreddit-post",
+  title: '[slot="title"]',
+  credit: '[slot="credit-bar"]',
+  body: '[slot="text-body"]',
+  // The same vote control is used for posts and comments. Its score is a `faceplate-number`.
+  votes: "shreddit-vote-animations",
+  upvote: "button[upvote]",
+  downvote: "button[downvote]",
+  score: "faceplate-number",
+  commentTree: "shreddit-comment-tree",
+  comment: "shreddit-comment",
+  commentBody: '[slot="comment"]',
+  composer: "shreddit-composer",
+  feed: "shreddit-feed",
+  // In a feed, each post sits in one of these, with an `hr` after it. Ads are `shreddit-ad-post`.
+  feedItem: "article",
+} as const;
+
+/** Attributes that also hold a post's words or numbers, so changing the text isn't enough. */
+export const POST_ATTRIBUTES = [
+  "post-title",
+  "author",
+  "score",
+  "comment-count",
+  "permalink",
+  "content-href",
+] as const;
+
+const GRAPHQL = "/svc/shreddit/graphql";
+
+/** Requests that send what someone did or wrote. All are POSTs to www.reddit.com. */
+export const WRITES = [
+  { what: "vote on a post", path: GRAPHQL, operation: "UpdatePostVoteState" },
+  {
+    what: "a comment's words, while typing",
+    path: GRAPHQL,
+    operation: "EvaluateCommentAutomationsByPostId",
+  },
+  { what: "post a comment", path: "/svc/shreddit/{id}/create-comment" },
+  { what: "delete a comment", path: GRAPHQL, operation: "DeleteComment" },
+  { what: "tracking, which can hold a new comment's words", path: "/svc/shreddit/events" },
+] as const;

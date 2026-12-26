@@ -52,7 +52,20 @@ export function describeRequest(r: SeenRequest): RequestReport {
 /** Words in a path after which the next part is a name, an ID, or a title. */
 const NAMED_AFTER = new Set(["r", "u", "user", "m", "comments", "comment"]);
 
-/** A path with every name, ID, and title replaced by `{id}`. When unsure, it replaces. */
+/** Lone words we've seen in Reddit's addresses that aren't anyone's name. */
+const KNOWN_WORDS = new Set(
+  (
+    "svc shreddit graphql events perfMetrics partial l p token reports policy search submit submitted " +
+    "hot new top rising best controversial related feeds api media gallery " +
+    [...NAMED_AFTER].join(" ")
+  ).split(" "),
+);
+
+/**
+ * A path with every name, ID, and title replaced by `{id}`. When unsure, it replaces. Reddit puts
+ * community names in the middle of addresses, so a lone word is kept only if it's a known one. Words
+ * joined by hyphens are kept, since a community's name can't have a hyphen.
+ */
 export function describePath(path: string): string {
   const parts = path.split("/");
   return parts
@@ -61,7 +74,8 @@ export function describePath(path: string): string {
       if (NAMED_AFTER.has(parts[i - 1] ?? "")) return "{id}";
       // comments/<post>/<title>, though some links go straight to comments/<post>/comment/<id>.
       if (parts[i - 2] === "comments" && part !== "comment") return "{id}";
-      return /^([a-z][a-z_-]{0,23}|v\d)$/i.test(part) ? part : "{id}";
+      const joined = part.length <= 40 && /^[a-z]+(-[a-z]+)+$/.test(part);
+      return joined || KNOWN_WORDS.has(part) || /^v\d$/.test(part) ? part : "{id}";
     })
     .join("/");
 }

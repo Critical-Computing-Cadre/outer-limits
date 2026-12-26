@@ -45,4 +45,24 @@ When you've finished, turn the extension off in `chrome://extensions`.
 
 ## What we learned
 
-Nothing yet. This is filled in from the reports.
+From the reports made on 2026-12-26, in Chrome 159, with one account. Reddit changes often, and may show other people something different. The raw reports aren't in this repository. [`src/map.ts`](src/map.ts) has the exact names.
+
+**We can tell writing from reading, so the work goes on.**
+
+- **Votes and reads share one address,** `/svc/shreddit/graphql`. We saw eleven kinds of request go there, from a vote to a chat setting. The address alone can't tell them apart. Each one names its operation, though, and a vote names its post.
+- **Everything that wrote something was a POST, and the post and its comments came by GET.** So on a changed post's own page, Chrome can block every request that isn't a GET, without looking inside. That also blocks tracking and a few small extras. We don't know yet what else it breaks.
+- **In a feed that won't do,** since votes on real posts have to go through. There, something has to look inside each request, as we expected.
+- **We could read every request.** None had contents the browser wouldn't show us.
+
+**Reddit seems to get a comment's words before it's posted.** While the test comment was being typed, a request with a field for its text (`commentBody`) went out four times. We don't save values, so we haven't seen the words themselves. Catching the press of the Comment button isn't enough. Typing on a changed post has to be contained too.
+
+**The page is easier to change than we feared.**
+
+- The post, its vote buttons, and its comments are plain to find, and none of them is in a closed shadow root.
+- A post's title, author, score, and address are also in attributes on the post, and some are on its menu and share button too. Those need changing as well as the text, or the original could show up when someone shares it.
+- Going from the feed to a post doesn't reload the page. Reddit fetches the post and swaps it in, so our barriers have to be up before the click.
+- Old Reddit is a completely different page. Signed out, there are vote buttons but no comment box.
+
+**Reddit's service worker** made no requests that we saw. The only request from outside a tab was for a script.
+
+**Not seen yet:** how a feed loads more posts. The two feed reports were made without a reload, so they missed it. Steps 2 and 3 need another run.

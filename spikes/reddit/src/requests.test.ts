@@ -84,9 +84,22 @@ describe("describePath", () => {
     ["/user/someone/submitted/", "/user/{id}/submitted/"],
     ["/u/someone", "/u/{id}"],
     ["/svc/shreddit/more-comments/t3_abcdef", "/svc/shreddit/more-comments/{id}"],
-    ["/api/v1/me", "/api/v1/me"],
+    ["/api/v1/me", "/api/v1/{id}"],
     ["/svc/shreddit/caf%C3%A9", "/svc/shreddit/{id}"],
-    ["/media/a-very-long-name-that-is-surely-a-title", "/media/{id}"],
+    ["/svc/shreddit/graphql", "/svc/shreddit/graphql"],
+    [
+      "/svc/shreddit/partial/l/XpstDl/crosspost-dialog",
+      "/svc/shreddit/partial/l/{id}/crosspost-dialog",
+    ],
+    ["/svc/shreddit/a-very-long-name-that-is-surely-a-persons-title", "/svc/shreddit/{id}"],
+    // Reddit puts a community's name in places like these, with nothing before it to say so. A
+    // community's name can't have a hyphen, so a lone word is kept only if we know it.
+    ["/svc/shreddit/more-posts/PlantFriends/", "/svc/shreddit/more-posts/{id}/"],
+    [
+      "/svc/shreddit/pdp-right-rail/related/plantfriends/t3_abc",
+      "/svc/shreddit/pdp-right-rail/related/{id}/{id}",
+    ],
+    ["/svc/shreddit/more-posts/plant_friends", "/svc/shreddit/more-posts/{id}"],
   ])("%s", (path, described) => expect(describePath(path)).toBe(described));
 });
 

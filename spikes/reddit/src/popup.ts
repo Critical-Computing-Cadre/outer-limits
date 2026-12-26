@@ -24,7 +24,9 @@ async function draw(problem?: string): Promise<void> {
     (state.recording
       ? "Recording. Do the step on the page, then come back and press Stop and look."
       : state.page
-        ? `Ready to save: this page, and ${requests.length} requests. Read it below first.`
+        ? requests.length > 0
+          ? `Ready to save: this page, and ${requests.length} requests. Read it below first.`
+          : "Ready to save, but no requests were recorded. If the step says to reload the page, start again and reload it while recording."
         : "Press Start recording, or Stop and look for the page alone.");
   await chrome.action.setBadgeText({ text: state.recording ? "REC" : "" });
   shown.hidden = !state.page;
