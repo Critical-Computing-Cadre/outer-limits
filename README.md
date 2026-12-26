@@ -8,6 +8,19 @@ This is a rebuild of the [first Outer Limits](https://github.com/Critical-Comput
 
 **It's at the very start.** Nothing here runs a study yet.
 
+## Working on it
+
+You need Node 24 or later and pnpm.
+
+```
+pnpm install
+pnpm check       # format and lint (pnpm format to fix)
+pnpm typecheck
+pnpm test
+```
+
+[docs/architecture.md](docs/architecture.md) is the plan in brief, [docs/adr](docs/adr) says why things are the way they are, and [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in.
+
 ## Credit
 
 The first Outer Limits was built by Chenchen Mao. It's described in [Outer Limits: An Experimental Approach to Controlled Content Manipulation within the Reddit Interface](https://arxiv.org/abs/2608.10115), by Chenchen Mao, Hanjing Shi, Haiyan Jia, Daniel Unguryan, Eric Baumer, and Dominic DiFranzo.
