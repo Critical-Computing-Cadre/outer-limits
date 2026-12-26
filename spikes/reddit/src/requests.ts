@@ -32,7 +32,7 @@ const OPERATION_FIELDS = ["operation", "operationName"];
 
 export function describeRequest(r: SeenRequest): RequestReport {
   const url = new URL(r.url);
-  const operation = operationIn(r.body.value) ?? operationIn(Object.fromEntries(url.searchParams));
+  const operation = operationOf(r);
   return {
     method: r.method,
     host: url.host,
@@ -47,6 +47,12 @@ export function describeRequest(r: SeenRequest): RequestReport {
     ),
     ...(operation === undefined ? {} : { operation }),
   };
+}
+
+/** The name a request gives for what it does, such as `UpdatePostVoteState`. */
+export function operationOf(r: SeenRequest): string | undefined {
+  const query = Object.fromEntries(new URL(r.url).searchParams);
+  return operationIn(r.body.value) ?? operationIn(query);
 }
 
 /** Words in a path after which the next part is a name, an ID, or a title. */
@@ -90,10 +96,18 @@ export function readBody(body: BrowserBody | null | undefined): SeenRequest["bod
   const decoder = new TextDecoder();
   const text =
     pieces.map((bytes) => decoder.decode(bytes, { stream: true })).join("") + decoder.decode();
+  return text === "" ? { kind: "none" } : parseText(text);
+}
+
+/** Reads a request's contents from text: as JSON, or as a form. */
+export function parseText(text: string): SeenRequest["body"] {
   try {
     return { kind: "json", value: JSON.parse(text) };
   } catch {
-    return { kind: "unreadable" };
+    if (!/^[\w.[\]%-]+=\S*$/.test(text)) return { kind: "unreadable" };
+    const form = new URLSearchParams(text);
+    const names = [...new Set(form.keys())];
+    return { kind: "form", value: Object.fromEntries(names.map((n) => [n, form.getAll(n)])) };
   }
 }
 

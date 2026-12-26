@@ -4,5 +4,5 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node", "chrome"]
   },
-  "include": ["*.ts", "src"]
+  "include": ["*.ts", "src", "stand-in", "browser"]
 }

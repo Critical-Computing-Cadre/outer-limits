@@ -1,8 +1,8 @@
 # Phase 0: can this work on modern Reddit?
 
-A throwaway extension that finds out, before anything is built on top ([ADR 3](../../docs/adr/0003-throwaway-builds-live-in-spikes.md)). This first part only looks. It changes nothing on the page, and it can't block or change a request.
+A throwaway extension that finds out, before anything is built on top ([ADR 3](../../docs/adr/0003-throwaway-builds-live-in-spikes.md)). It has two parts so far: **look**, which describes how Reddit is built, and **the barriers**, which keep what someone does to a changed post from reaching the site. The barriers do nothing until a post is marked as changed, and the popup can't do that yet.
 
-It answers four questions:
+Looking answers four questions:
 
 - Where on the page are a post, its votes, and its comments?
 - Which requests write something to Reddit, such as a vote?
@@ -20,7 +20,7 @@ It sees only requests to `reddit.com` addresses. Pictures and scripts from Reddi
 1. Run `pnpm install`, then `pnpm --filter @outer-limits/spike-reddit build`.
 2. In the test account's own Chrome profile, open `chrome://extensions` and turn on **Developer mode**, at the top right.
 3. Press **Load unpacked** and choose `spikes/reddit/dist/chrome`.
-4. Pin it: press the puzzle piece beside the address bar, then the pin beside **Outer Limits look**.
+4. Pin it: press the puzzle piece beside the address bar, then the pin beside **Outer Limits test**.
 
 ## The checklist
 
@@ -65,4 +65,32 @@ From the reports made on 2026-12-26, in Chrome 159, with one account. Reddit cha
 
 **Reddit's service worker** made no requests that we saw. The only request from outside a tab was for a script.
 
-**Not seen yet:** how a feed loads more posts. The two feed reports were made without a reload, so they missed it. Steps 2 and 3 need another run.
+**A feed loads more posts with a GET,** as you scroll. The home feed did it twice, and held 27 posts by the end.
+
+## The barriers
+
+What someone does to a changed post is stopped twice.
+
+1. **The first catches the click or key press** before the site's code sees it (`src/catch.ts`), and tells us what it was.
+2. **The second stops the request,** in case the first missed something. It has two halves:
+   - **A guard in the page** stands in front of the page's own ways of sending things, and looks inside each request (`src/guard.ts`). On a changed post's own page it lets only reads through. Anywhere else, it holds back what names a changed post, or can't be read.
+   - **The browser's own blocking,** on a changed post's own page only (`src/background.ts`). It stops everything from that tab that isn't a read, even what the guard can't see.
+
+A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barriers ever fail, it says so.
+
+**What we know they can't do:**
+
+- **In a feed, there's only the guard,** and it can't see what's sent from a frame or a worker inside the page. The leak watcher can. In the reports, nothing was written from a service worker. They didn't say whether a request came from a frame.
+- **Typing gets past the first barrier.** The site's comment box needs the key presses to show the words. Only the second barrier keeps them in, so we should put a comment box of our own there.
+- **The page is told "OK" with nothing in it** when the guard holds something back. We don't know yet how Reddit takes that.
+
+## The stand-in
+
+`stand-in/` is a small site that runs on your own computer and is built like Reddit, from the reports. It has a feed that loads more, post pages, and moving between them without a reload. It sends what Reddit sends: votes and reads to one address, a comment's words while they're typed, and tracking about several posts at once. It lists everything that reaches it, which is how the tests know nothing did.
+
+```
+pnpm --filter @outer-limits/spike-reddit exec playwright install chromium   # once
+pnpm --filter @outer-limits/spike-reddit test:browser
+```
+
+Two of its messages are guesses, since the reports didn't cover them: voting on a comment, and saving a post.

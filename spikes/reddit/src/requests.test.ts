@@ -116,6 +116,13 @@ describe("readBody", () => {
     });
   });
 
+  test("reads a form sent as plain text", () => {
+    expect(readBody({ raw: [{ bytes: bytes("id=t3_abc&dir=1") }] })).toEqual({
+      kind: "form",
+      value: { id: ["t3_abc"], dir: ["1"] },
+    });
+  });
+
   test("says so when it can't read one", () => {
     expect(readBody({ raw: [{ bytes: bytes("not json") }] })).toEqual({ kind: "unreadable" });
     expect(readBody({ raw: [{ file: "/tmp/picture.png" }] })).toEqual({ kind: "unreadable" });

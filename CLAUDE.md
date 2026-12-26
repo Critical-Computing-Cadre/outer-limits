@@ -11,6 +11,7 @@ pnpm install
 pnpm check       # format and lint (pnpm format to fix)
 pnpm typecheck
 pnpm test
+pnpm --filter @outer-limits/spike-reddit test:browser   # a real browser on the stand-in site
 ```
 
 ## Never on a real site

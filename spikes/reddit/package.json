@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "node build.ts",
+    "test:browser": "node build.ts --for-tests && playwright test",
     "typecheck": "tsc"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/chrome": "0.3.10",
     "esbuild": "0.28.2",
     "jsdom": "31.0.1"
