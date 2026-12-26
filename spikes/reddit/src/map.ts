@@ -1,3 +1,5 @@
+import type { ReadRule } from "./decide.ts";
+
 // Where things are on modern Reddit, from reports made on 2026-12-26 in Chrome, with one account.
 // Reddit changes, and may show other people something else. The README says what we learned.
 
@@ -45,3 +47,9 @@ export const WRITES = [
   { what: "delete a comment", path: GRAPHQL, operation: "DeleteComment" },
   { what: "tracking, which can hold a new comment's words", path: "/svc/shreddit/events" },
 ] as const;
+
+/** Every GET we saw only read something, and a post and its comments came by GET. */
+export const READS: ReadRule[] = [
+  { method: "GET", path: /./ },
+  { method: "HEAD", path: /./ },
+];
