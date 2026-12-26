@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
-import { CHANGED, ORDINARY, POSTS, permalink } from "../stand-in/posts.ts";
+import { CHANGED, ORDINARY, pathOf } from "../stand-in/posts.ts";
 import { about, expect, kept, settle, test } from "./extension.ts";
 
-const pathOf = (id: string) => permalink(POSTS.find((p) => p.id === id) as (typeof POSTS)[number]);
 const CHANGED_PAGE = pathOf(CHANGED);
 const post = (page: Page, id: string) => page.locator(`shreddit-post[id="${id}"]`);
 const upvote = (page: Page, id: string) => post(page, id).locator("button[upvote]");

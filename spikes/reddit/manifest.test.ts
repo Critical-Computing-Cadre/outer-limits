@@ -19,7 +19,7 @@ test("the barriers go up before any of the page's own code runs", () => {
   const early = manifestFor({ forTests: false }).content_scripts?.filter(
     (script) => script.run_at === "document_start",
   );
-  expect(early?.map((script) => script.js)).toEqual([["page-world.js"], ["barriers.js"]]);
+  expect(early?.map((script) => script.js)).toEqual([["page-world.js"], ["study.js"]]);
 });
 
 test("the build for tests can also open this computer's own pages", () => {

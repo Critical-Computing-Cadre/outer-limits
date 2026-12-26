@@ -26,5 +26,12 @@ export const POSTS: StandInPost[] = Array.from({ length: 60 }, (_, i) => ({
   })),
 }));
 
+/** Every word of the changed post's original that nobody in a study should see. */
+export const ORIGINAL_WORDS =
+  "Original title 1\\b|Original words of post 1\\.|original_author_1\\b|Original comment \\d on post 1\\.";
+
 export const permalink = (post: StandInPost) =>
   `/r/StandIn/comments/${post.id.slice(3)}/${post.title.toLowerCase().replaceAll(" ", "_")}/`;
+
+export const pathOf = (id: string) =>
+  permalink(POSTS.find((post) => post.id === id) as StandInPost);

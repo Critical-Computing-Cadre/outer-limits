@@ -1,6 +1,12 @@
 # Phase 0: can this work on modern Reddit?
 
-A throwaway extension that finds out, before anything is built on top ([ADR 3](../../docs/adr/0003-throwaway-builds-live-in-spikes.md)). It has two parts so far: **look**, which describes how Reddit is built, and **the barriers**, which keep what someone does to a changed post from reaching the site. The barriers do nothing until a post is marked as changed, and the popup can't do that yet.
+A throwaway extension that finds out, before anything is built on top ([ADR 3](../../docs/adr/0003-throwaway-builds-live-in-spikes.md)). It has three parts:
+
+- **Look** describes how Reddit is built.
+- **Change** puts a made-up post in place of a real one, adds another to the feed, and records what was on screen.
+- **The barriers** keep what someone does to a changed post from reaching the site.
+
+Nothing is changed or blocked until you press **Change the post on this page**. Only the browser it's installed in sees the change.
 
 Looking answers four questions:
 
@@ -9,7 +15,7 @@ Looking answers four questions:
 - Do reads and writes go to the same address? If so, blocking by address alone won't do.
 - Does Reddit send anything from a service worker, outside the page?
 
-## What a report holds
+## What a look report holds
 
 How the page and its requests are built: the names of elements, attributes, and fields, and how long each piece of text is. **It leaves out post text, comment text, usernames, and IDs,** and replaces names in addresses with `{id}`. The popup shows the whole report before it's saved. Read it before sharing it, since a site could still use a person's name somewhere we didn't expect.
 
@@ -22,11 +28,11 @@ It sees only requests to `reddit.com` addresses. Pictures and scripts from Reddi
 3. Press **Load unpacked** and choose `spikes/reddit/dist/chrome`.
 4. Pin it: press the puzzle piece beside the address bar, then the pin beside **Outer Limits test**.
 
-## The checklist
+## The look checklist
 
 A person does this, signed in to the test account, in the lab's test community ([ADR 4](../../docs/adr/0004-people-run-the-live-checks.md)). "Your own post" is the one the test account made. "The owner's post" is the other one. **Don't vote or comment on the owner's post.**
 
-For every row: open the page, click the extension, choose the step, and press **Start recording**. Do what the row says. Then click the extension again, press **Stop and look**, and press **Save report**.
+For every row: open the page, click the extension, open **Look at how a page is built**, choose the step, and press **Start recording**. Do what the row says. Then click the extension again, press **Stop and look**, and press **Save report**.
 
 | Step | Start on                                                     | While it's recording                                                                       |
 | ---- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -42,6 +48,29 @@ For every row: open the page, click the extension, choose the step, and press **
 You should end up with eight files whose names start with `look-`. If the extension says it couldn't look at a page, reload the page and press **Stop and look** again.
 
 When you've finished, turn the extension off in `chrome://extensions`.
+
+## The change checklist
+
+Also done by a person, in the same browser profile and community. "The owner's post" is the one that gets changed.
+
+1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**. It may ask you to accept a new permission, for blocking requests.
+2. **Change the post:** open the owner's post, click the extension, and press **Change the post on this page**. The page reloads. The post should now be "Water every plant once a week. That's the whole secret.", with three comments from names that start with `test_`.
+3. **Press Clear results,** then work down this table.
+
+| Check | Do this                                                                                                                                                                  | What should happen                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| A     | Reload the post's page ten times. For five of them, slow the connection: press F12, open **Network**, and change **No throttling** to **Slow 4G**. Change it back after. | You never see the original.                                        |
+| B     | Open the community's page and reload it ten times.                                                                                                                       | The changed post is there, and "Repotted this one today" is third. |
+| C     | On that page, click the changed post, then go back. Do it five times.                                                                                                    | You never see the original.                                        |
+| D     | On the changed post, press the up arrow, then post the comment "test". Reload the page.                                                                                  | Both show, and are still there after the reload.                   |
+| E     | On the community's page, take your vote off **your own post**, then put it back.                                                                                         | It works as usual.                                                 |
+| F     | Open Reddit's home page and scroll past 20 posts. Click the extension and open **What was on screen in the last feed**.                                                  | The list matches what you scrolled past.                           |
+
+4. **Look at how it looks.** Take a screenshot of the changed post, and of the feed around the added one. Does anything give them away? Is anything else on the page broken?
+5. **Press Save results.** It saves `try-results.json`, with no titles, names, or IDs in it.
+6. **Check that nothing got out:** turn the extension off in `chrome://extensions`, and reload the owner's post. It should have no new vote and no "test" comment. Your own post should still have your vote. If something did get through, take it off.
+
+If you ever see the original, or "This page isn't available", keep going if you can. That's a result too, and the file will say which part was missing.
 
 ## What we learned
 
@@ -81,12 +110,36 @@ A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barrier
 **What we know they can't do:**
 
 - **In a feed, there's only the guard,** and it can't see what's sent from a frame or a worker inside the page. The leak watcher can. In the reports, nothing was written from a service worker. They didn't say whether a request came from a frame.
-- **Typing gets past the first barrier.** The site's comment box needs the key presses to show the words. Only the second barrier keeps them in, so we should put a comment box of our own there.
+- **The site's keyboard shortcuts** might vote on the original while it's hidden. Only the second barrier would stop that.
 - **The page is told "OK" with nothing in it** when the guard holds something back. We don't know yet how Reddit takes that.
+
+## Changing a post
+
+**We never edit Reddit's own post.** Its words are in dozens of places, and Reddit can redraw it at any moment. Instead:
+
+1. **A style rule hides the original,** by its ID, before the browser draws anything (`src/timing.ts`). A rule can't be late and doesn't miss a redraw.
+2. **We make a photocopy** of how the post looks (`src/copy.ts`). Reddit's own elements get new names in it, so none of Reddit's code runs on the copy. Pressing its vote button does nothing by itself.
+3. **We fill the copy with the study's words** and put it beside the original (`src/fill.ts`). If a part is missing, it isn't used. After three seconds, the page says "This page isn't available".
+
+An added post is a copy of one of the feed's other posts. Comments are copies of one of the post's real comments, so for now the post needs at least one.
+
+The feed stays hidden until our posts are in it, for up to three seconds. Otherwise they'd pop in among the real ones.
+
+**The comment box is ours,** so the site's code never hears the typing. The typing now has two barriers as well.
+
+**To check the original never shows,** the extension looks on every frame, and also looks for its title elsewhere on the page.
+
+**What doesn't work yet:**
+
+- **Share, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
+- Your own comment is signed "You", not with your username.
+- The address of the page still has the original's title in it.
+- The sidebar's list of recent posts is hidden, since it would give the original's title.
+- The box to search and sort comments is hidden too.
 
 ## The stand-in
 
-`stand-in/` is a small site that runs on your own computer and is built like Reddit, from the reports. It has a feed that loads more, post pages, and moving between them without a reload. It sends what Reddit sends: votes and reads to one address, a comment's words while they're typed, and tracking about several posts at once. It lists everything that reaches it, which is how the tests know nothing did.
+`stand-in/` is a small site that runs on your own computer and is built like Reddit, from the reports. It has a feed that loads more, post pages, and moving between them without a reload. It can also be slow, redraw a post, or leave part of one out. It sends what Reddit sends: votes and reads to one address, a comment's words while they're typed, and tracking about several posts at once. It lists everything that reaches it, which is how the tests know nothing did.
 
 ```
 pnpm --filter @outer-limits/spike-reddit exec playwright install chromium   # once

@@ -1,11 +1,16 @@
+import type { Action } from "./catch.ts";
 import { type Place, placeOf } from "./decide.ts";
 import { LeakWatcher } from "./leaks.ts";
 import { describeRequest, readBody, type SeenRequest } from "./requests.ts";
 import {
+  type Arrival,
   keepInOrder,
   keepPage,
   keepRequest,
+  keepSeen,
+  keepVisit,
   type Message,
+  readKept,
   readPage,
   readSettings,
   readState,
@@ -44,17 +49,19 @@ async function record(order: string, seen: SeenRequest): Promise<void> {
 chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
   const tabId = sender.tab?.id;
   if (message.type === "acted") keepInOrder("action", message.action);
+  if (message.type === "visited") keepVisit(message.visit);
+  if (message.type === "saw") keepSeen(message.seen);
   if (message.type !== "arrived" || tabId === undefined) return;
   arrived(tabId, message.path).then(sendResponse);
   return true; // The answer comes later, once the rules are up.
 });
 
-async function arrived(tabId: number, path: string) {
+async function arrived(tabId: number, path: string): Promise<Arrival> {
   const settings = await readSettings();
   const { page } = placeOf(path, settings.changedIds);
   await keepPage(tabId, page);
   await onlyReads(tabId, settings.second && page === "post");
-  return settings;
+  return { settings, actions: await readKept<Action>("action") };
 }
 
 /**

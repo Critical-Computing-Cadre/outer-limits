@@ -36,19 +36,49 @@ function trackViews(): void {
   if (posts.length > 0) track(posts.map((post) => ({ action: "view", post: { id: post.id } })));
 }
 
+const styles = new CSSStyleSheet();
+styles.replaceSync(`
+  :host { display: block; padding: 12px; }
+  rpl-action-bar { display: flex; color: rgb(10, 90, 40); }
+  :host([view-context="page"]) rpl-action-bar { color: rgb(90, 10, 40); }`);
+
+customElements.define(
+  "pdp-back-button",
+  class extends HTMLElement {
+    connectedCallback() {
+      const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
+      root.innerHTML = `<button aria-label="Back" type="button">Back</button>`;
+      root.querySelector("button")?.addEventListener("click", () => history.back());
+    }
+  },
+);
+
 customElements.define(
   "shreddit-post",
   class extends HTMLElement {
     connectedCallback() {
       if (this.shadowRoot) return;
       const root = this.attachShadow({ mode: "open" });
-      root.innerHTML = `
-        <slot name="credit-bar"></slot><slot name="title"></slot><slot name="text-body"></slot>
-        <rpl-action-bar><div data-testid="action-row"><span>${voteHtml(this.id, Number(this.getAttribute("score")))}</span>
-        <button name="comments-action-button" type="button">Comments</button></div></rpl-action-bar>`;
-      root
-        .querySelector("[name=comments-action-button]")
-        ?.addEventListener("click", () => open(this.getAttribute("permalink") ?? "/"));
+      root.adoptedStyleSheets = [styles];
+      const votes = this.hasAttribute("broken")
+        ? ""
+        : voteHtml(this.id, Number(this.getAttribute("score")));
+      const link = this.getAttribute("permalink") ?? "/";
+      const comments = this.getAttribute("comment-count");
+      const count = `<faceplate-number number="${comments}">${comments}</faceplate-number> Comments`;
+      const toComments =
+        this.getAttribute("view-context") === "feed"
+          ? `<a name="comments-action-button" href="${link}">${count}</a>`
+          : `<button name="comments-action-button" type="button">${count}</button>`;
+      root.innerHTML = `<slot name="full-post-link"></slot><slot name="credit-bar"></slot>
+        <slot name="title"></slot><slot name="text-body"></slot>
+        <rpl-action-bar><div data-testid="action-row"><span>${votes}</span>${toComments}
+        <slot name="share-button"><shreddit-post-share-button permalink="${link}">
+        <button type="button">Share</button></shreddit-post-share-button></slot></div></rpl-action-bar>`;
+      root.querySelector("a")?.addEventListener("click", (event) => {
+        event.preventDefault();
+        open(link);
+      });
       const save = this.querySelector("[noun=save] [role=menuitem]");
       const saveIt = () => graphql("UpdatePostSaveState", { input: { postId: this.id } });
       save?.addEventListener("click", saveIt);
@@ -124,15 +154,30 @@ async function open(path: string, remember = true): Promise<void> {
   const response = await fetch(`${path}?screen_view_count=2`);
   const next = new DOMParser().parseFromString(await response.text(), "text/html");
   if (remember) history.pushState(null, "", path);
-  document
-    .querySelector("main")
-    ?.replaceWith(document.adoptNode(next.querySelector("main") as Node));
+  document.title = next.title;
+  showMain(next);
   arrive();
 }
+
+function showMain(next: Document): void {
+  const main = document.adoptNode(next.querySelector("main") as Element);
+  document.querySelector("main")?.replaceWith(main);
+}
+
+/** Draws the post again, then the whole page, the way a live site might at any moment. */
+async function redraw(): Promise<void> {
+  const text = await (await fetch(location.pathname)).text();
+  const next = new DOMParser().parseFromString(text, "text/html");
+  const post = next.querySelector("shreddit-post")?.cloneNode(true);
+  if (post) document.querySelector("shreddit-post")?.replaceWith(post);
+  setTimeout(showMain, 500, next);
+}
+if (new URLSearchParams(location.search).has("redraw")) setTimeout(redraw, 500);
+
 addEventListener("popstate", () => open(location.pathname, false));
 document.addEventListener("click", (event) => {
   const link = (event.target as Element).closest("a");
-  if (!link) return;
+  if (!link?.href) return;
   event.preventDefault();
   open(link.pathname);
 });

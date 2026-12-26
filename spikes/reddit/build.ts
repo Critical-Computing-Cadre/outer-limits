@@ -10,7 +10,7 @@ const out = here(forTests ? "dist/chrome-for-tests" : "dist/chrome");
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await build({
-  entryPoints: ["background", "barriers", "content", "page-world"].map((name) =>
+  entryPoints: ["background", "content", "page-world", "study"].map((name) =>
     here(`src/${name}.ts`),
   ),
   outdir: out,
