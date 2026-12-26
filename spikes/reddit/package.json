@@ -1,0 +1,14 @@
+{
+  "name": "@outer-limits/spike-reddit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1"
+  }
+}
