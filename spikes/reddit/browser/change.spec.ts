@@ -4,7 +4,7 @@ import { ADDED_PLACE, REPOTTING, WATERING } from "../src/planted.ts";
 import type { Seen } from "../src/seen.ts";
 import type { Visit } from "../src/state.ts";
 import { CHANGED, ORDINARY, POSTS, pathOf } from "../stand-in/posts.ts";
-import { expect, kept, settle, test } from "./extension.ts";
+import { about, expect, kept, settle, test } from "./extension.ts";
 
 const CHANGED_PAGE = pathOf(CHANGED);
 const ours = (page: Page, id: string) => page.locator(`[${OURS}="${id}"]`);
@@ -284,6 +284,32 @@ test("a vote and a comment are drawn, and are still there after going away and b
     "false",
   );
   await expect(post.locator("[data-testid=action-row]")).toContainText(String(WATERING.score));
+});
+
+test("a page left open while the extension is updated still works, and lets nothing out", async ({
+  visit,
+  extension,
+  standIn,
+}) => {
+  const page = await visit(CHANGED_PAGE, change);
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  await expect(ours(page, WATERING.comments[0]?.id ?? "")).toBeVisible();
+  await settle(page);
+  // Reloading it does the same to an open page. The answer never comes, since it stops the worker.
+  await extension.evaluate(() => chrome.runtime.reload()).catch(() => undefined);
+  await page.waitForTimeout(1000);
+
+  const up = ours(page, CHANGED).getByRole("button", { name: "Upvote" });
+  await up.click();
+  await expect(up).toHaveAttribute("aria-pressed", "true");
+  await box(page).fill("After the update");
+  await commentButton(page).click();
+  await expect(page.getByText("After the update")).toBeVisible();
+  await settle(page);
+  expect(about(standIn.writes, CHANGED)).toEqual([]);
+  expect(JSON.stringify(standIn.writes)).not.toContain("After the update");
+  expect(problems).toEqual([]);
 });
 
 test("the site's own code never hears what's typed", async ({ visit, standIn }) => {

@@ -36,7 +36,15 @@ const LIMIT_MS = 3000;
 let settings: Settings | undefined;
 let actions: Action[] = [];
 let planted: Planted | undefined;
-const tell = (message: Message) => chrome.runtime.sendMessage(message);
+
+/**
+ * Tells the background script something. When the extension is updated, reloaded, or turned off, a
+ * page that's already open keeps this script but can't reach the rest. The page goes on working,
+ * but there's nobody left to tell.
+ */
+async function tell(message: Message): Promise<Arrival | undefined> {
+  return chrome.runtime?.id ? chrome.runtime.sendMessage(message) : undefined;
+}
 
 /** Shows the page's posts and feed. Nothing to do once they're showing. */
 let uncover: (() => void) | undefined;
@@ -83,7 +91,8 @@ function showPage(): void {
 /** Tells the background script which page this is. By the time it answers, its rules are up. */
 async function arrive(): Promise<void> {
   const first = settings === undefined;
-  const arrival: Arrival = await tell({ type: "arrived", path: location.pathname });
+  const arrival = await tell({ type: "arrived", path: location.pathname });
+  if (!arrival) return;
   settings = arrival.settings;
   if (!first) return;
   actions = arrival.actions;

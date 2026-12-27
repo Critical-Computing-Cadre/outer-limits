@@ -53,7 +53,7 @@ When you've finished, turn the extension off in `chrome://extensions`.
 
 One pass by a person, in the same browser profile and community. "The owner's post" is the one that gets changed. The extension counts as you go, so you only have to use the site. Throughout, you should never see the original.
 
-1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**.
+1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**. If it has an **Errors** button, press that and then **Clear all**. Then reload any Reddit page that's already open.
 2. **Open the owner's post and take a screenshot** of the post and its comments, to compare with later. Then click the extension and press **Change the post on this page**. The page reloads, and the post is now "Water every plant once a week. That's the whole secret."
 3. **Press three things:** the up arrow under the post, once, so 128 turns into 129. The up arrow under the first comment, once, so 41 turns into 42. Then post the comment "test". Reload the page. All three should still be there.
 4. **Reload it once more on a slow connection:** open the developer tools (Cmd+Option+I, or F12 on Windows), open **Network**, and change **No throttling** to **Slow 4G**. Then change it back and close the tools.
@@ -132,6 +132,7 @@ The feed stays hidden until our posts are in it, for up to three seconds. Otherw
 
 - **Share, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
 - Your own comment is signed "You", not with your username.
+- If the extension is updated or reloaded while a page is open, the page keeps working but nothing done there is recorded until it's reloaded.
 - If someone had already voted on the original, the copy may keep the color Reddit gave its vote buttons.
 - The address of the page still has the original's title in it.
 - The sidebar's list of recent posts is hidden, since it would give the original's title.
