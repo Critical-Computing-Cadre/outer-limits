@@ -1,3 +1,4 @@
+import type { Sent } from "./guard.ts";
 import { PAGE } from "./map.ts";
 import { everyElement } from "./parts.ts";
 import { describePath } from "./requests.ts";
@@ -12,6 +13,8 @@ export type Around = {
   paints: string[];
   /** The moments the site has marked while loading. */
   marks: string[];
+  /** What the page asked for and what we stopped, in order, by the time since it started loading. */
+  timeline: string[];
 };
 export const NOTHING_AROUND: Around = {
   left: false,
@@ -19,6 +22,7 @@ export const NOTHING_AROUND: Around = {
   waiting: [],
   paints: [],
   marks: [],
+  timeline: [],
 };
 
 type Paint = PerformanceEntry & { element: Element | null };
@@ -31,7 +35,29 @@ export function watchPaints(): void {
   }).observe({ type: "largest-contentful-paint", buffered: true });
 }
 
-export function lookAround(): Around {
+const MOST_LINES = 200;
+const asked: Sent[] = [];
+/** Adds to the timeline. The page's own reads come from the browser, and the rest from the guard. */
+export function noteSent(sent: Sent): void {
+  asked.push(sent);
+}
+export function watchReads(): void {
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
+      const { host, pathname } = new URL(entry.name);
+      const isRead = host === location.host && pathname.startsWith("/svc/") && !isWrite(pathname);
+      if (!isRead) continue;
+      const took = `in ${Math.round(entry.duration)} ms`;
+      const line = `GET ${describePath(pathname)}, ${entry.responseStatus} ${took}`;
+      noteSent({ at: entry.startTime, line });
+    }
+  }).observe({ type: "resource", buffered: true });
+}
+/** The browser doesn't say how something was asked for. The guard has told us about the writes. */
+const isWrite = (pathname: string) =>
+  asked.some(({ line }) => line.startsWith(`POST ${describePath(pathname)} `));
+
+export function lookAround(since: number): Around {
   const partials = [...everyElement(document)].filter((el) => el.matches(PAGE.partial));
   return {
     left: document.querySelector(PAGE.leftSidebar) !== null,
@@ -39,6 +65,11 @@ export function lookAround(): Around {
     waiting: partials.filter((el) => el.childElementCount === 0).map(describePartial),
     paints: [...paints],
     marks: marks(),
+    timeline: asked
+      .filter(({ at }) => at >= since)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, MOST_LINES)
+      .map(({ at, line }) => `${Math.round(at)} ms: ${line}`),
   };
 }
 

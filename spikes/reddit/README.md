@@ -71,8 +71,10 @@ The popup can turn on one half of the extension at a time, to find out which hal
 
 1. **Only change:** our post shows, and less is blocked.
 2. **Only block:** the original shows, and nothing can be sent.
-3. **Both again:** the usual way.
-4. Press **Save results**. It says which pieces of the page never came, and what the browser had drawn by then.
+3. **Block all but the activity log:** our post shows, and the only thing let out is the site's own log of what people do. If this brings the missing part back, the page was waiting for the log's answer.
+4. **Both again:** the usual way.
+5. Press **Save results**. It has a timeline of what the page asked for and what we stopped, and lists the pieces that never came.
+6. Press **Clear results** before going on with the checklist, since what got out during the comparison counts against it.
 
 ### If something else goes wrong
 
@@ -119,7 +121,7 @@ A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barrier
 
 - **In a feed, there's only the guard,** and it can't see what's sent from a frame or a worker inside the page. The leak watcher can. In the reports, nothing was written from a service worker. They didn't say whether a request came from a frame.
 - **The site's keyboard shortcuts** might vote on the original while it's hidden. Only the second barrier would stop that.
-- **The page is told "OK" with nothing in it** when the guard holds something back. We don't know yet how Reddit takes that.
+- **The page is told "OK" with nothing in it** when the guard holds something back (`src/answer.ts`). A real answer may say more, and we don't know yet how much of that Reddit needs. We won't let the site's activity log out to get round this, since it can hold the words of a new comment.
 
 ## Changing a post
 
@@ -143,7 +145,7 @@ The feed stays hidden until our posts are in it, for up to three seconds. Otherw
 
 **What doesn't work yet:**
 
-- **Share, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
+- **Share, Repost, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
 - Your own comment is signed "You", not with your username.
 - If the extension is updated or reloaded while a page is open, the page keeps working but nothing done there is recorded until it's reloaded.
 - If someone had already voted on the original, the copy may keep the color Reddit gave its vote buttons.
@@ -165,12 +167,25 @@ Both on 2026-12-27, in Chrome 159.
 
 **Second try.** All three were right. A vote on the post, a vote on a comment, and a new comment showed, were still there after a reload, and never left the browser. Next to a screenshot of the original, some differences were left:
 
-| What was wrong                                    | Where it stands                                                                                                                                    |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Both sidebars and the account picture never came  | Not fixed. It only happens while the post is changed. Either half of the extension could be stopping them, so the popup can now try one at a time. |
-| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                                                                              |
-| A new comment said it was a day old               | Fixed. It says "now".                                                                                                                              |
-| The words of a comment start a few pixels too low | Not fixed. The results now say which part is taller.                                                                                               |
+| What was wrong                                    | Where it stands                                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Both sidebars and the account picture never came  | See the comparison below.                                                                  |
+| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                      |
+| A new comment said it was a day old               | Fixed. It says "now".                                                                      |
+| The words of a comment start a few pixels too low | Fixed. The circle we put in place of a picture sat lower on its line than the picture did. |
+| The repost button was missing                     | Fixed. We only copy the parts of a post we know, and we didn't know that one.              |
+
+**The comparison.** We expected hiding the original to be what kept the sidebars away. It was the blocking:
+
+| What was on   | Visits | Both sidebars came |
+| ------------- | ------ | ------------------ |
+| Only changing | 3      | 3                  |
+| Only blocking | 1      | 0                  |
+| Both          | 5      | 0                  |
+
+Before the sidebars, a normal page sends two kinds of write. One is a beacon, and a page never hears what came of those. The other is the activity log, `/svc/shreddit/events`. So the page is probably waiting for the log's answer.
+
+There was a fault in how we answered. When we stopped a request made with `XMLHttpRequest`, it never reached its last state, so code that waits for that would wait for ever. Now it ends like one that worked. The stand-in's sidebars wait in this way too, and they never came until this was fixed. The next try on Reddit will show whether it was the cause there.
 
 ## The stand-in
 

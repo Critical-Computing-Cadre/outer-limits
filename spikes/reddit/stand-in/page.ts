@@ -19,6 +19,10 @@ function track(info: object[]): void {
   const request = new XMLHttpRequest();
   request.open("POST", "/svc/shreddit/events");
   request.setRequestHeader("content-type", "application/json");
+  // Older code often waits like this. It hears nothing if the request never gets to the end.
+  request.onreadystatechange = () => {
+    if (request.readyState === XMLHttpRequest.DONE && request.status === 200) loadSidebars();
+  };
   request.send(JSON.stringify({ CSRF: "token", info }));
 }
 
@@ -74,7 +78,7 @@ customElements.define(
       root.innerHTML = `<slot name="full-post-link"></slot><slot name="credit-bar"></slot>
         <slot name="title"></slot><slot name="text-body"></slot>
         <rpl-action-bar><div data-testid="action-row"><span>${votes}</span>${toComments}
-        <slot name="share-button"><shreddit-post-share-button permalink="${link}">
+        <slot name="repost-button"></slot><slot name="share-button"><shreddit-post-share-button permalink="${link}">
         <button type="button">Share</button></shreddit-post-share-button></slot></div></rpl-action-bar>`;
       root.querySelector("a")?.addEventListener("click", (event) => {
         event.preventDefault();
@@ -114,6 +118,8 @@ const pageStyles = new CSSStyleSheet();
 pageStyles.replaceSync(`
   shreddit-comment details[open] [icon-name="add-circle"] { display: none; }
   shreddit-comment-action-row > shreddit-vote-animations { display: none; }
+  rpl-dropdown { display: contents; }
+  img { vertical-align: middle; }
   screen-reader-alert-outlet { position: absolute; width: 1px; height: 1px; overflow: hidden; }`);
 document.adoptedStyleSheets = [pageStyles];
 
@@ -185,16 +191,18 @@ customElements.define(
   class extends HTMLElement {
     connectedCallback() {
       if (this.getAttribute("loading") !== "programmatic") nearTheEnd.observe(this);
-      // `?stuck` is a page whose sidebars never come.
-      else if (!location.search.includes("stuck")) loadSidebar(this);
     }
   },
 );
 
-/** Unlike a feed's next posts, this stays, with what it fetched inside it. */
-async function loadSidebar(partial: Element): Promise<void> {
-  if (partial.childElementCount > 0) return;
-  partial.innerHTML = await (await fetch(partial.getAttribute("src") ?? "")).text();
+/** Unlike a feed's next posts, these stay, with what they fetched inside them. */
+async function loadSidebars(): Promise<void> {
+  // `?stuck` is a page whose sidebars never come.
+  if (location.search.includes("stuck")) return;
+  for (const partial of document.querySelectorAll("faceplate-partial[loading=programmatic]")) {
+    if (partial.childElementCount > 0) continue;
+    partial.innerHTML = await (await fetch(partial.getAttribute("src") ?? "")).text();
+  }
 }
 
 async function loadMore(partial: Element): Promise<void> {

@@ -78,6 +78,51 @@ test("the sidebars come, and it's noted if they don't", async ({ visit, extensio
     });
 });
 
+test("keeps a timeline of what the page asked for and what we stopped", async ({
+  visit,
+  extension,
+}) => {
+  const timeline = async (visitNumber: number) =>
+    (await visits(extension))[visitNumber]?.around.timeline.map((line) =>
+      line.replace(/^\d+ ms: /, "").replace(/ in \d+ ms/, ""),
+    );
+  await visit(CHANGED_PAGE, change);
+  await expect
+    .poll(() => timeline(0))
+    .toContain("GET /svc/shreddit/partial/l/{id}/common-left-nav, 200");
+  const lines = (await timeline(0)) ?? [];
+  expect(lines).toContain("POST /svc/shreddit/events by xhr, stopped");
+  expect(lines).toContain("POST /svc/shreddit/graphql UserCommunityAchievements by fetch, stopped");
+  expect(lines).toContain("POST /svc/shreddit/perfMetrics by beacon, stopped");
+  const sidebar = lines.findIndex((line) => line.includes("common-left-nav"));
+  expect(sidebar).toBeGreaterThan(lines.findIndex((line) => line.includes("events")));
+
+  await visit(CHANGED_PAGE, { change: true, second: false });
+  const answer = "200 application/json, 2 characters";
+  await expect.poll(() => timeline(1)).toContain(`POST /svc/shreddit/events by xhr, ${answer}`);
+  expect(await timeline(1)).toContain(
+    `POST /svc/shreddit/graphql UserCommunityAchievements by fetch, ${answer}`,
+  );
+});
+
+test("the repost button is there, and it's noted if we leave out a part that shows", async ({
+  visit,
+  extension,
+}) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(ours(page, CHANGED).getByRole("button", { name: "Repost" })).toBeVisible();
+  await expect.poll(async () => (await visits(extension))[0]?.drawn).toBe(true);
+  expect((await visits(extension))[0]?.leftOut).toEqual([]);
+  await page.evaluate(() => {
+    const part = document.createElement("rpl-dropdown");
+    part.slot = "share-button";
+    part.innerHTML = "<button>Something new</button>";
+    document.querySelector("shreddit-post")?.append(part);
+  });
+  await expect.poll(async () => (await visits(extension))[0]?.leftOut).toEqual(["share-button"]);
+  await expect(ours(page, CHANGED).getByText("Something new")).toHaveCount(0);
+});
+
 test("notes a part of a comment that's taller than the original's", async ({
   visit,
   extension,
@@ -85,6 +130,10 @@ test("notes a part of a comment that's taller than the original's", async ({
   const page = await visit(CHANGED_PAGE, change);
   await expect(ours(page, WATERING.comments[2]?.id ?? "")).toBeVisible();
   await expect.poll(async () => (await visits(extension))[0]?.drawn).toBe(true);
+  // Its buttons arrive late, and the page is still settling until then.
+  await expect(ours(page, WATERING.comments[2]?.id ?? "").getByText("Upvote")).toBeVisible();
+  await settle(page);
+  await settle(page);
   expect((await visits(extension))[0]?.sizes).toEqual([]);
   await page.evaluate((name) => {
     const sheet = new CSSStyleSheet();

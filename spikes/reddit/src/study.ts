@@ -1,4 +1,4 @@
-import { lookAround, NOTHING_AROUND, watchPaints } from "./around.ts";
+import { lookAround, NOTHING_AROUND, noteSent, watchPaints, watchReads } from "./around.ts";
 import { BOX, drawBox } from "./box.ts";
 import { type Action, catchActions } from "./catch.ts";
 import { OURS, photocopy } from "./copy.ts";
@@ -22,6 +22,7 @@ import { halfVisible, SeenPosts } from "./seen.ts";
 import {
   type Arrival,
   type Message,
+  PAGE_SENT,
   SETTINGS_ARRIVED,
   type Settings,
   type Visit,
@@ -55,6 +56,9 @@ let isLate = false;
 
 async function start(): Promise<void> {
   uncover = coverPosts();
+  document.addEventListener(PAGE_SENT, (event) =>
+    noteSent(JSON.parse((event as CustomEvent<string>).detail)),
+  );
   document.addEventListener("DOMContentLoaded", () => {
     draw();
     setTimeout(() => {
@@ -97,7 +101,8 @@ async function arrive(): Promise<void> {
   settings = arrival.settings;
   if (!first) return;
   actions = arrival.actions;
-  const detail: GuardSettings = { on: settings.second, changedIds: settings.changedIds };
+  const { second, changedIds, activity } = settings;
+  const detail: GuardSettings = { on: second, changedIds, activity };
   document.dispatchEvent(new CustomEvent(SETTINGS_ARRIVED, { detail: JSON.stringify(detail) }));
   // Reddit goes from page to page without a reload, and the browser brings old pages back whole.
   navigation.addEventListener("currententrychange", moved);
@@ -262,6 +267,12 @@ function renameTab(): void {
 
 // ---- Keeping a record --------------------------------------------------------------------------
 
+function partsOf(settings: Settings | undefined): Visit["parts"] {
+  if (!settings?.change) return "only block";
+  if (!settings.second) return "only change";
+  return settings.activity ? "all but activity" : "both";
+}
+
 const newVisit = (byClick: boolean): Visit => ({
   id: `${Date.now()}-${crypto.randomUUID()}`,
   page: "other",
@@ -271,7 +282,7 @@ const newVisit = (byClick: boolean): Visit => ({
   missing: [],
   drawn: false,
   ...NO_NOTES,
-  parts: settings?.change ? (settings.second ? "both" : "only change") : "only block",
+  parts: partsOf(settings),
   around: NOTHING_AROUND,
   addedAt: null,
 });
@@ -293,7 +304,7 @@ function moved(): void {
 /** The page around the post comes in over some seconds, so this looks again until it should have. */
 function noteAround(): void {
   if (performance.now() - arrivedAt > AROUND_MS) return;
-  visit.around = lookAround();
+  visit.around = lookAround(arrivedAt);
   saveSoon();
 }
 const AROUND_MS = 30_000;
@@ -303,6 +314,7 @@ function keepRecords(id: string, title: string): void {
   // The settings weren't here yet when this was first made.
   visit = newVisit(false);
   watchPaints();
+  watchReads();
   setInterval(noteAround, 1000);
   new OriginalWatch(
     { id, title },

@@ -61,6 +61,7 @@ async function arrived(tabId: number, path: string): Promise<Arrival> {
   const { page } = placeOf(path, settings.changedIds);
   await keepPage(tabId, page);
   await onlyReads(tabId, settings.second && page === "post");
+  await letActivityOut(settings.activity);
   return { settings, actions: await readKept<Action>("action") };
 }
 
@@ -80,6 +81,21 @@ async function onlyReads(tabId: number, on: boolean): Promise<void> {
   };
   await chrome.declarativeNetRequest.updateSessionRules({
     removeRuleIds: [tabId],
+    addRules: on ? [rule] : [],
+  });
+}
+
+/** For comparing. It goes ahead of the rule above, which is the only thing it makes a hole in. */
+async function letActivityOut(on: boolean): Promise<void> {
+  const id = 2 ** 31 - 1; // The highest there is, since the other rules use the IDs of tabs.
+  const rule: chrome.declarativeNetRequest.Rule = {
+    id,
+    priority: 2,
+    action: { type: "allow" },
+    condition: { urlFilter: "/svc/shreddit/events^", requestMethods: ["post"] },
+  };
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [id],
     addRules: on ? [rule] : [],
   });
 }

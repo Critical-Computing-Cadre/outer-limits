@@ -40,6 +40,8 @@ export type Settings = {
   change: boolean;
   first: boolean;
   second: boolean;
+  /** Lets the site's log of what people do past the second barrier. Only for comparing. */
+  activity: boolean;
 };
 export const NOTHING_CHANGED: Settings = {
   changedIds: [],
@@ -47,6 +49,7 @@ export const NOTHING_CHANGED: Settings = {
   change: false,
   first: true,
   second: true,
+  activity: false,
 };
 
 export async function readSettings(): Promise<Settings> {
@@ -55,6 +58,8 @@ export async function readSettings(): Promise<Settings> {
 
 /** The name of the message that carries the settings into the page's own world. */
 export const SETTINGS_ARRIVED = "outer-limits:settings";
+/** And of the one that says what the page has sent, or tried to. */
+export const PAGE_SENT = "outer-limits:sent";
 
 /** The post a tab is showing on its own page. */
 export type OpenPost = { id: string; title: string };
@@ -73,7 +78,7 @@ export type Visit = {
   missing: string[];
   drawn: boolean;
   /** Which halves were on. Only a page with both counts towards the results. */
-  parts: "both" | "only change" | "only block";
+  parts: "both" | "only change" | "only block" | "all but activity";
   around: Around;
   /** The place in the feed of the post we added. */
   addedAt: number | null;

@@ -1,10 +1,13 @@
-import { OURS, photocopy } from "./copy.ts";
+import { OURS, photocopy, swapPicture } from "./copy.ts";
 import { PAGE } from "./map.ts";
 import { everyElement, find, findAll, ownText } from "./parts.ts";
 import type { Planted, PlantedComment } from "./planted.ts";
 
 /** The parts of a post we know how to fill. Anything else might show the original, so it goes. */
-const KNOWN_SLOTS = ["full-post-link", "credit-bar", "title", "text-body", "ssr-share-button"];
+const KNOWN_SLOTS = [
+  ...["full-post-link", "credit-bar", "title", "text-body"],
+  ...["repost-button", "ssr-share-button"],
+];
 /** Badges that say something about the person whose post or comment was copied. */
 const BADGES = [
   "shreddit-comment-author-modifier-icon",
@@ -220,7 +223,7 @@ function hidePeople(copy: Element, name: string, communityToo: boolean): void {
       plain.style.cssText = picture.style.cssText;
       if (plain.style.display === "inline") plain.style.display = "inline-block";
       Object.assign(plain.style, { borderRadius: "50%", background: hue(name) });
-      picture.replaceWith(plain);
+      swapPicture(picture, plain);
     }
   }
 }

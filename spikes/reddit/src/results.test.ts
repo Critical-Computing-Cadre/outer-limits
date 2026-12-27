@@ -14,7 +14,7 @@ const visit = (more: Partial<Visit>): Visit => ({
   sizes: [],
   leftOut: [],
   parts: "both",
-  around: { left: true, right: true, waiting: [], paints: [], marks: [] },
+  around: { left: true, right: true, waiting: [], paints: [], marks: [], timeline: [] },
   addedAt: null,
   ...more,
 });
@@ -37,7 +37,7 @@ test("three clean loads of the post pass, and one frame of the original fails", 
 });
 
 test("the page around the post passes with both sidebars, and only counts normal loads", () => {
-  const around = { left: true, right: false, waiting: ["x"], paints: [], marks: [] };
+  const around = { left: true, right: false, waiting: ["x"], paints: [], marks: [], timeline: [] };
   expect(states({ visits: [visit({})] }).around).toBe("pass");
   expect(states({ visits: [visit({ around })] }).around).toBe("fail");
   const half = visit({ around, parts: "only change", originalFrames: 9 });

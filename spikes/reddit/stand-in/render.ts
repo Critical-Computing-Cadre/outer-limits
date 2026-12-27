@@ -80,6 +80,7 @@ function postHtml(post: StandInPost, where: "feed" | "page", quirks: Quirks): st
       <faceplate-tracker noun="save"><li role="menuitem" tabindex="0">Save</li></faceplate-tracker>
     </shreddit-post-overflow-menu></span>
   ${title}
+  <rpl-dropdown slot="repost-button"><button type="button">Repost</button></rpl-dropdown>
   <shreddit-post-text-body slot="text-body"><div slot="text-body"><div><p class="words">${post.body}</p></div></div></shreddit-post-text-body>
 </shreddit-post>`;
 }

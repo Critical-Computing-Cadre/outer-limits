@@ -187,6 +187,63 @@ test("in a feed, however the page sends it, a changed post is held and a real on
   expect(leaks.filter((leak) => leak.bodyKind !== "unreadable")).toEqual([]);
 });
 
+test("a request we stop still finishes, like one that worked", async ({ visit, standIn }) => {
+  const page = await visit(CHANGED_PAGE);
+  await settle(page);
+  const heard = await page.evaluate(async () => {
+    const url = "/svc/shreddit/graphql";
+    const send = (type: XMLHttpRequestResponseType) =>
+      new Promise<unknown>((done) => {
+        const events: string[] = [];
+        const request = new XMLHttpRequest();
+        for (const name of ["readystatechange", "load", "error", "loadend"]) {
+          request.addEventListener(name, () => events.push(`${name} ${request.readyState}`));
+        }
+        request.open("POST", url);
+        request.responseType = type;
+        request.send("{}");
+        // Added after sending, as code is free to do.
+        request.onloadend = () => {
+          const { status, response, responseURL } = request;
+          done({ events, status, response, responseURL });
+        };
+      });
+    const response = await fetch(url, { method: "POST", body: "{}" });
+    const fetched = { ok: response.ok, url: response.url, json: await response.json() };
+    // Used again, it's an ordinary request.
+    const again = new XMLHttpRequest();
+    again.open("POST", url, false);
+    again.send("{}");
+    const stopped = again.responseText;
+    again.open("GET", "/svc/shreddit/feeds/home-feed", false);
+    again.send();
+    return {
+      text: await send(""),
+      json: await send("json"),
+      fetched,
+      again: [stopped, again.responseText.includes("<article")],
+    };
+  });
+  const url = `${standIn.url}/svc/shreddit/graphql`;
+  const events = ["readystatechange 1", "readystatechange 4", "load 4", "loadend 4"];
+  expect(heard).toEqual({
+    text: { events, status: 200, response: "{}", responseURL: url },
+    json: { events, status: 200, response: {}, responseURL: url },
+    fetched: { ok: true, url, json: {} },
+    again: ["{}", true],
+  });
+  expect(standIn.writes).toEqual([]);
+});
+
+test("the site's activity log can be let out by itself, to compare", async ({ visit, standIn }) => {
+  const page = await visit(CHANGED_PAGE, { first: false, activity: true });
+  await upvote(page, CHANGED).click();
+  await voteAroundTheGuard(page);
+  expect(standIn.writes.length).toBeGreaterThan(0);
+  const paths = standIn.writes.map((write) => new URL(write.url).pathname);
+  expect(new Set(paths)).toEqual(new Set(["/svc/shreddit/events"]));
+});
+
 /** A vote sent from inside a new frame, where our guard on the page's own functions isn't. */
 async function voteAroundTheGuard(page: Page): Promise<void> {
   await page.evaluate((postId) => {

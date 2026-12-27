@@ -76,6 +76,7 @@ const BARRIERS_ONLY: Settings = {
   change: false,
   first: true,
   second: true,
+  activity: false,
 };
 
 /** Runs in the page. On every frame, looks for the words anywhere a person could see them. */

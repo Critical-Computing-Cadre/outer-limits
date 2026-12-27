@@ -58,6 +58,12 @@ export const WRITES = [
   { what: "tracking, which can hold a new comment's words", path: "/svc/shreddit/events" },
 ] as const;
 
+/**
+ * The site's log of what people do. Never let it out in a study: it can hold a new comment's words.
+ * The popup can, to find out whether the page is waiting for its answer.
+ */
+export const ACTIVITY: ReadRule = { method: "POST", path: /^\/svc\/shreddit\/events$/ };
+
 /** Every GET we saw only read something, and a post and its comments came by GET. */
 export const READS: ReadRule[] = [
   { method: "GET", path: /./ },

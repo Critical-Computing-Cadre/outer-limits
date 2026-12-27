@@ -57,6 +57,7 @@ const MARGINS = ["margin-top", "margin-right", "margin-bottom", "margin-left"];
 /** The styles an element can lose with its name. Sizes are left out, so a copy can still stretch. */
 const LOOK = [
   ...["display", "box-sizing", "overflow", "cursor", "white-space", "max-width", "min-width"],
+  "vertical-align",
   ...["flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "order"],
   ...["align-items", "align-self", "justify-content", "row-gap", "column-gap"],
   ...MARGINS,
@@ -75,6 +76,15 @@ function styleOf(look: CSSStyleDeclaration, name: string): string {
   const value = look.getPropertyValue(name);
   return name === "position" && value === "fixed" ? "relative" : value;
 }
+
+/** Puts something plainer where a picture was. It still sits on its line the way the picture does. */
+export function swapPicture(picture: HTMLElement, plain: HTMLElement): void {
+  const source = sources.get(picture);
+  if (source) sources.set(plain, source);
+  picture.replaceWith(plain);
+}
+const isSwapped = (el: Element, source: Element) =>
+  source.localName === "img" && el.localName !== "img";
 
 const isInVoteButton = (el: Element) =>
   el.parentElement?.closest(`${PAGE.upvote}, ${PAGE.downvote}`) != null;
@@ -95,7 +105,7 @@ export function matchLook(copy: Element): boolean {
     // Someone pointing at a real post shouldn't light up a copy of it.
     if (!source?.isConnected || source.matches(":hover")) continue;
     const [wanted, now] = [getComputedStyle(source), getComputedStyle(el)];
-    for (const name of [...LOOK, "position"]) {
+    for (const name of isSwapped(el, source) ? ["vertical-align"] : [...LOOK, "position"]) {
       // A margin's size can depend on the words beside it, and ours are different.
       if (MARGINS.includes(name) && !source.localName.includes("-")) continue;
       const value = styleOf(wanted, name);
@@ -119,8 +129,13 @@ export function differences(copy: Element): string[] {
 }
 
 const heightOf = (el: Element) => el.getBoundingClientRect().height;
-const topOf = (el: Element) =>
-  el.getBoundingClientRect().top - (el.parentElement?.getBoundingClientRect().top ?? 0);
+const hasNoBox = (el: Element) => getComputedStyle(el).display === "contents";
+/** How far down an element is inside the nearest one around it that has a box of its own. */
+function topOf(el: Element): number {
+  let holder = el.parentElement;
+  while (holder && hasNoBox(holder)) holder = holder.parentElement;
+  return el.getBoundingClientRect().top - (holder?.getBoundingClientRect().top ?? 0);
+}
 
 /**
  * The parts of a copy that are taller than the original's, or lower down inside what holds them.
@@ -130,7 +145,7 @@ export function sizeDifferences(copy: Element): string[] {
   const parts = [...everyElement(copy)].flatMap((el) => {
     const source = sources.get(el);
     const isComparable = source?.isConnected && !isInVoteButton(el);
-    if (!isComparable || !takesSpace(el) || !takesSpace(source)) return [];
+    if (!isComparable || hasNoBox(el) || !takesSpace(el) || !takesSpace(source)) return [];
     const isInTheSame = el !== copy && sources.get(el.parentElement ?? el) === source.parentElement;
     return [
       {
@@ -166,6 +181,8 @@ const whereIs = (el: Element) =>
 
 /** The original is made invisible, but it still takes up the space it would if it weren't. */
 function takesSpace(el: Element): boolean {
+  // This kind only groups things. What's in it may still show.
+  if (hasNoBox(el)) return [...el.children, ...(el.shadowRoot?.children ?? [])].some(takesSpace);
   const { width, height } = el.getBoundingClientRect();
   return el.checkVisibility() && width > 0 && height > 0;
 }
