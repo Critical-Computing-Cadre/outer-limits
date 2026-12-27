@@ -78,6 +78,8 @@ The popup can turn on one half of the extension at a time, to find out which hal
 
 If you ever see the original, or "This page isn't available", keep going if you can. That's a result too, and the file will say which part was missing.
 
+Chrome's list of errors for the extension may say "A preload for … is found, but is not used". You can ignore it. It's about a file the site asks for twice, and Chrome gives the same warning without the extension. Our script is named because the page's requests pass through it.
+
 ## What we learned
 
 From the reports made on 2026-12-26, in Chrome 159, with one account. Reddit changes often, and may show other people something different. The raw reports aren't in this repository. [`src/map.ts`](src/map.ts) has the exact names.
