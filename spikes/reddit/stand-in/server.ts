@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import { build } from "esbuild";
 import { readBody, type SeenRequest } from "../src/requests.ts";
 import { POSTS } from "./posts.ts";
-import { feedItems, pageHtml, postPage } from "./render.ts";
+import { feedItems, feedPage, pageEnd, pageStart, postPage } from "./render.ts";
 
 const PER_PAGE = 10;
 
@@ -29,24 +30,42 @@ export async function startStandIn(): Promise<StandIn> {
       return;
     }
     if (url.pathname === "/page.js") {
+      // A site's code often arrives after its posts are already showing.
+      await delay(200);
       response.setHeader("content-type", "text/javascript").end(script);
       return;
     }
+    if (url.pathname.startsWith("/avatar/")) {
+      response.setHeader("content-type", "image/svg+xml");
+      response.end(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>`);
+      return;
+    }
     response.setHeader("content-type", "text/html; charset=utf-8");
+    // Strict, so that anything of ours a page's own rules could stop shows up here first.
+    response.setHeader("content-security-policy", "default-src 'self'");
     const post = POSTS.find(
       (p) => p.id.slice(3) === url.pathname.split("/comments/")[1]?.split("/")[0],
     );
     if (post) {
-      response.end(pageHtml(postPage(post)));
+      // `?late=2000` sends the top of the page at once, and the post two seconds later.
+      response.write(pageStart(post.title));
+      const wait = (name: string) => delay(Number(url.searchParams.get(name) ?? 0));
+      await wait("late");
+      const rest = pageEnd(postPage(post, { broken: url.searchParams.has("broken") }));
+      // `?slow=2000` sends the post, and its comments two seconds later.
+      const comments = rest.indexOf("<comment-body-header>");
+      response.write(rest.slice(0, comments));
+      await wait("slow");
+      response.end(rest.slice(comments));
       return;
     }
     const start = POSTS.findIndex((p) => p.id === url.searchParams.get("after")) + 1;
-    const items = feedItems(POSTS.slice(start, start + PER_PAGE), start + PER_PAGE < POSTS.length);
-    response.end(
-      url.pathname.startsWith("/svc/")
-        ? items
-        : pageHtml(`<shreddit-feed>${items}</shreddit-feed>`),
-    );
+    // `?short` is a feed with a single post in it.
+    const perPage = url.searchParams.has("short") ? 1 : PER_PAGE;
+    const posts = POSTS.slice(start, start + perPage);
+    if (url.pathname.startsWith("/svc/")) {
+      response.end(feedItems(posts, start + PER_PAGE < POSTS.length));
+    } else response.end(pageStart("Home") + pageEnd(feedPage(posts, POSTS[1], perPage > 1)));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   return {

@@ -1,3 +1,4 @@
+import { drawTry } from "./popup-try.ts";
 import type { LookedAt, Step } from "./state.ts";
 import { readRequests, readState, STEPS, startOver } from "./state.ts";
 
@@ -70,3 +71,4 @@ save.addEventListener("click", async () => {
 });
 
 await draw();
+await drawTry();

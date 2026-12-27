@@ -14,7 +14,7 @@ export function manifestFor({ forTests }: { forTests: boolean }): chrome.runtime
     background: { service_worker: "background.js" },
     content_scripts: [
       { matches: sites, js: ["page-world.js"], run_at: "document_start", world: "MAIN" },
-      { matches: sites, js: ["barriers.js"], run_at: "document_start" },
+      { matches: sites, js: ["study.js"], run_at: "document_start" },
       { matches: sites, js: ["content.js"] },
     ],
     action: { default_popup: "popup.html" },

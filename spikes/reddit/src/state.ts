@@ -2,6 +2,7 @@ import type { Action } from "./catch.ts";
 import type { Place } from "./decide.ts";
 import type { PageReport } from "./look.ts";
 import type { RequestReport } from "./requests.ts";
+import type { Seen } from "./seen.ts";
 
 /** The README's checklist, one saved report each. */
 export const STEPS = {
@@ -28,8 +29,23 @@ export type State = { step: Step; recording: boolean; page: LookedAt | null };
 export const FRESH: State = { step: "post-page", recording: false, page: null };
 
 /** What's changed, and which barriers are up. Kept when the browser restarts, unlike the rest. */
-export type Settings = { changedIds: string[]; first: boolean; second: boolean };
-const NOTHING_CHANGED: Settings = { changedIds: [], first: true, second: true };
+export type Settings = {
+  /** The real post being changed, then the IDs of any we made up. None means no study is on. */
+  changedIds: string[];
+  /** Only kept in this browser, to check it doesn't show up anywhere. */
+  originalTitle: string;
+  /** Whether to draw the changes. Without it there are only the barriers, for testing them. */
+  change: boolean;
+  first: boolean;
+  second: boolean;
+};
+export const NOTHING_CHANGED: Settings = {
+  changedIds: [],
+  originalTitle: "",
+  change: false,
+  first: true,
+  second: true,
+};
 
 export async function readSettings(): Promise<Settings> {
   return (await chrome.storage.local.get(NOTHING_CHANGED)) as Settings;
@@ -38,8 +54,34 @@ export async function readSettings(): Promise<Settings> {
 /** The name of the message that carries the settings into the page's own world. */
 export const SETTINGS_ARRIVED = "outer-limits:settings";
 
+/** The post a tab is showing on its own page. */
+export type OpenPost = { id: string; title: string };
+
+/** What happened on one page, from arriving to leaving. Holds nobody's words. */
+export type Visit = {
+  id: string;
+  page: "post" | "feed" | "other";
+  /** Came from another page of the site without a reload. */
+  byClick: boolean;
+  /** How many frames showed any of the original. */
+  originalFrames: number;
+  /** Where else on the page its title showed, as the names of elements. */
+  elsewhere: string[];
+  /** Parts of the post we couldn't find. */
+  missing: string[];
+  drawn: boolean;
+  /** The place in the feed of the post we added. */
+  addedAt: number | null;
+};
+
 /** What the pages tell the background script. */
-export type Message = { type: "arrived"; path: string } | { type: "acted"; action: Action };
+export type Message =
+  | { type: "arrived"; path: string }
+  | { type: "acted"; action: Action }
+  | { type: "visited"; visit: Visit }
+  | { type: "saw"; seen: Seen[] };
+/** Its answer to the first of those. */
+export type Arrival = { settings: Settings; actions: Action[] };
 
 const REQUEST = "request:";
 
@@ -69,8 +111,30 @@ export async function startOver(step: Step, recording: boolean): Promise<void> {
 
 /** Keeps an action we caught, or a request that got away, in the order they happened. */
 export async function keepInOrder(what: "action" | "leak", value: Action | RequestReport) {
-  const key = `${what}:${Date.now()}:${crypto.randomUUID()}`;
-  await chrome.storage.session.set({ [key]: value });
+  // Finer than a millisecond, for a double click.
+  const now = (performance.timeOrigin + performance.now()).toFixed(3);
+  await chrome.storage.session.set({ [`${what}:${now}:${crypto.randomUUID()}`]: value });
+}
+
+export async function readKept<T>(what: "action" | "leak" | "visit" | "seen"): Promise<T[]> {
+  const everything = await chrome.storage.session.get(null);
+  const keys = Object.keys(everything).filter((key) => key.startsWith(`${what}:`));
+  return keys.sort().map((key) => everything[key] as T);
+}
+
+export async function keepVisit(visit: Visit): Promise<void> {
+  await chrome.storage.session.set({ [`visit:${visit.id}`]: visit });
+}
+
+/** The list from the feed that was looked at last. */
+export async function keepSeen(seen: Seen[]): Promise<void> {
+  await chrome.storage.session.set({ "seen:last": seen });
+}
+
+export async function clearResults(): Promise<void> {
+  const keys = Object.keys(await chrome.storage.session.get(null));
+  const kept = keys.filter((key) => /^(action|leak|visit|seen):/.test(key));
+  await chrome.storage.session.remove(kept);
 }
 
 const pageKey = (tabId: number) => `page:${tabId}`;

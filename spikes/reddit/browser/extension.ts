@@ -8,9 +8,10 @@ import {
   type Page,
   type Worker,
 } from "@playwright/test";
+import { REPOTTING } from "../src/planted.ts";
 import type { SeenRequest } from "../src/requests.ts";
 import type { Settings } from "../src/state.ts";
-import { CHANGED } from "../stand-in/posts.ts";
+import { CHANGED, ORIGINAL_WORDS } from "../stand-in/posts.ts";
 import { type StandIn, startStandIn } from "../stand-in/server.ts";
 
 const EXTENSION = new URL("../dist/chrome-for-tests", import.meta.url).pathname;
@@ -19,7 +20,12 @@ type Fixtures = {
   standIn: StandIn;
   context: BrowserContext;
   extension: Worker;
-  /** Opens a page of the stand-in, with one post changed and both barriers up unless told not to. */
+  /** Where the changed post's original words could be seen, one entry for each frame they were. */
+  originalSeen: string[];
+  /**
+   * Opens a page of the stand-in. Both barriers are up for one post, whose words stay the original's
+   * unless the test asks for `change`.
+   */
   visit: (path: string, settings?: Partial<Settings>) => Promise<Page>;
 };
 
@@ -45,9 +51,16 @@ export const test = base.extend<Fixtures>({
   extension: async ({ context }, use) => {
     await use(context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker")));
   },
+  // Its own check, in the page, so the tests don't rely on the extension's.
+  originalSeen: async ({ context }, use) => {
+    const seen: string[] = [];
+    await context.exposeBinding("originalSeen", (_source, where: string) => seen.push(where));
+    await context.addInitScript(watchForWords, ORIGINAL_WORDS);
+    await use(seen);
+  },
   visit: async ({ context, extension, standIn }, use) => {
     await use(async (path, settings) => {
-      const all: Settings = { changedIds: [CHANGED], first: true, second: true, ...settings };
+      const all: Settings = { ...BARRIERS_ONLY, ...settings };
       await extension.evaluate((s) => chrome.storage.local.set(s), all);
       const page = await context.newPage();
       await page.goto(standIn.url + path);
@@ -56,6 +69,38 @@ export const test = base.extend<Fixtures>({
   },
 });
 export { expect } from "@playwright/test";
+
+const BARRIERS_ONLY: Settings = {
+  changedIds: [CHANGED, REPOTTING.id],
+  originalTitle: "Original title 1",
+  change: false,
+  first: true,
+  second: true,
+};
+
+/** Runs in the page. On every frame, looks for the words anywhere a person could see them. */
+function watchForWords(words: string): void {
+  const pattern = new RegExp(words);
+  const report = (globalThis as unknown as { originalSeen: (where: string) => void }).originalSeen;
+  const look = (root: Node): void => {
+    for (const node of root.childNodes) {
+      if (node instanceof Text && pattern.test(node.data)) {
+        const shown = node.parentElement?.checkVisibility({
+          checkOpacity: true,
+          checkVisibilityCSS: true,
+        });
+        if (shown) report(`${node.parentElement?.localName}: ${node.data.trim()}`);
+      }
+      if (node instanceof Element && node.shadowRoot) look(node.shadowRoot);
+      look(node);
+    }
+  };
+  const everyFrame = () => {
+    look(document);
+    requestAnimationFrame(everyFrame);
+  };
+  requestAnimationFrame(everyFrame);
+}
 
 /** Long enough for anything the page was going to send to have arrived. */
 export const settle = (page: Page) => page.waitForTimeout(400);
@@ -66,7 +111,10 @@ export function about(writes: SeenRequest[], postId: string): SeenRequest[] {
 }
 
 /** What the extension kept, such as the actions it caught or the leaks it saw. */
-export function kept(extension: Worker, prefix: "action:" | "leak:"): Promise<unknown[]> {
+export function kept(
+  extension: Worker,
+  prefix: "action:" | "leak:" | "visit:" | "seen",
+): Promise<unknown[]> {
   return extension.evaluate(async (start) => {
     const everything = await chrome.storage.session.get(null);
     return Object.keys(everything)

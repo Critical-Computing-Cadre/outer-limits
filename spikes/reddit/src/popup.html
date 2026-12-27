@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Outer Limits look</title>
+    <title>Outer Limits test</title>
     <style>
       body {
         width: 420px;
@@ -26,6 +26,22 @@
       [hidden] {
         display: none;
       }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        margin: 6px 0;
+      }
+      details {
+        margin-top: 16px;
+      }
+      [data-state="pass"] {
+        color: #0a6b2d;
+      }
+      [data-state="fail"] {
+        color: #b3261e;
+      }
       textarea {
         height: 260px;
         padding: 8px;
@@ -36,13 +52,26 @@
     </style>
   </head>
   <body>
-    <label for="step">Which step is this?</label>
-    <select id="step"></select>
-    <button id="start" type="button">Start recording</button>
-    <button id="look" type="button">Stop and look</button>
-    <button id="save" type="button">Save report</button>
-    <p id="status" role="status"></p>
-    <textarea id="report" aria-label="What will be saved" readonly hidden></textarea>
+    <p id="changed" role="status"></p>
+    <button id="change" type="button">Change the post on this page</button>
+    <button id="stop" type="button" hidden>Put the original back</button>
+    <ul id="results"></ul>
+    <button id="save-results" type="button">Save results</button>
+    <button id="clear" type="button">Clear results</button>
+    <details>
+      <summary>What was on screen in the last feed</summary>
+      <ol id="seen"></ol>
+    </details>
+    <details id="look-section">
+      <summary>Look at how a page is built</summary>
+      <label for="step">Which step is this?</label>
+      <select id="step"></select>
+      <button id="start" type="button">Start recording</button>
+      <button id="look" type="button">Stop and look</button>
+      <button id="save" type="button">Save report</button>
+      <p id="status" role="status"></p>
+      <textarea id="report" aria-label="What will be saved" readonly hidden></textarea>
+    </details>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
