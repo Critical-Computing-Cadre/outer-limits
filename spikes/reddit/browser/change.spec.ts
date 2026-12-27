@@ -34,6 +34,56 @@ test("the post's page shows only the changed post", async ({
   ]);
 });
 
+test("our comments have everything a real one has, and their arrows work", async ({
+  visit,
+  extension,
+  standIn,
+}) => {
+  const page = await visit(CHANGED_PAGE, change);
+  const [comment] = WATERING.comments;
+  if (!comment) throw new Error("no comment");
+  const drawn = ours(page, comment.id);
+  await expect(drawn.getByRole("button", { name: "Upvote" })).toBeVisible();
+  await expect(drawn.getByText(String(comment.score), { exact: true })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Reply" })).toBeVisible();
+  // The site only shows this one while a comment is folded away.
+  await expect(drawn.locator("[icon-name=add-circle]")).toBeHidden();
+
+  await drawn.getByRole("button", { name: "Upvote" }).click();
+  await expect(drawn.getByText(String(comment.score + 1), { exact: true })).toBeVisible();
+  await settle(page);
+  expect(await kept(extension, "action:")).toEqual([
+    { kind: "vote", target: comment.id, value: "up" },
+  ]);
+  expect(standIn.writes).toEqual([]);
+  expect(await visits(extension)).toMatchObject([{ different: [] }]);
+});
+
+test("a screen reader is told the changed title", async ({ visit, originalSeen }) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(page.locator("screen-reader-alert-outlet")).toHaveText(
+    `${WATERING.title} : r/StandIn`,
+  );
+  await settle(page);
+  expect(originalSeen).toEqual([]);
+});
+
+test("says so when a copy is missing something the original shows", async ({
+  visit,
+  extension,
+}) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(ours(page, WATERING.comments[2]?.id ?? "")).toBeVisible();
+  await page.evaluate((name) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`[${name}] [slot=comment-reply] { display: none !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, OURS);
+  await expect
+    .poll(async () => (await visits(extension))[0]?.different)
+    .toEqual(["details > ol-shreddit-comment-action-row > button: missing"]);
+});
+
 test("the feed shows the changed title and the added post at place 3", async ({
   visit,
   originalSeen,
@@ -167,7 +217,7 @@ test("gives up after 3 seconds, and never shows the original", async ({
   await page.waitForTimeout(2000);
   await expect(page.getByText("This page isn't available")).toHaveCount(0);
   await expect(page.getByText("This page isn't available")).toBeVisible({ timeout: 2500 });
-  await expect(page.getByText(WATERING.title)).toHaveCount(0);
+  await expect(ours(page, CHANGED)).toHaveCount(0);
   await settle(page);
   expect(originalSeen).toEqual([]);
   expect(await visits(extension)).toMatchObject([{ drawn: false, missing: ["votes"] }]);

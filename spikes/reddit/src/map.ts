@@ -21,6 +21,8 @@ export const PAGE = {
   back: "pdp-back-button",
   // The sidebar's list of posts this person has opened. It gives their titles.
   recent: "recent-posts",
+  // Tells screen readers the title of the page someone has just gone to.
+  announcer: "screen-reader-alert-outlet",
   feed: "shreddit-feed",
   // In a feed, each post sits in one of these, with an `hr` after it. Ads are `shreddit-ad-post`.
   feedItem: "article",

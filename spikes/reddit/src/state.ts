@@ -70,6 +70,8 @@ export type Visit = {
   /** Parts of the post we couldn't find. */
   missing: string[];
   drawn: boolean;
+  /** Buttons, links, pictures, and numbers that only show in the original, or only in our copy. */
+  different: string[];
   /** The place in the feed of the post we added. */
   addedAt: number | null;
 };

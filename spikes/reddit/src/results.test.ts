@@ -10,6 +10,7 @@ const visit = (more: Partial<Visit>): Visit => ({
   elsewhere: [],
   missing: [],
   drawn: true,
+  different: [],
   addedAt: null,
   ...more,
 });
@@ -28,6 +29,7 @@ test("three clean loads of the post pass, and one frame of the original fails", 
   expect(states({ visits: [visit({ originalFrames: 1 })] }).page).toBe("fail");
   expect(states({ visits: [visit({ drawn: false, missing: ["votes"] })] }).page).toBe("fail");
   expect(states({ visits: [visit({ elsewhere: ["aside > a"] })] }).page).toBe("fail");
+  expect(states({ visits: [visit({ different: ["div > button: missing"] })] }).page).toBe("fail");
 });
 
 test("the feed passes with the added post at place 3", () => {

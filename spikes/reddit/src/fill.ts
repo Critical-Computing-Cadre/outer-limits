@@ -89,19 +89,22 @@ export function placeInFeed(
   const posts = feedItems(feed);
   const before = posts[place - 2];
   if (!before) return "no room yet";
-  const item = drawFeedItem(posts, planted);
+  const item = drawFeedItem(feed, planted);
   if (!item) return "no room yet";
   const line = before.nextElementSibling?.matches("hr") ? before.nextElementSibling : undefined;
   (line ?? before).after(item, ...(line ? [line.cloneNode()] : []));
   return "done";
 }
 
-function drawFeedItem(posts: Element[], planted: Planted): Element | undefined {
-  const untouched = posts.filter((post) => !post.querySelector(`[${OURS}]`));
+/** Draws a made-up post like one of the site's own in this feed. */
+export function drawFeedItem(feed: Element, planted: Planted): Element | undefined {
+  const posts = unvotedFirst(feedItems(feed).filter((item) => item.querySelector(PAGE.post)));
   // Better to copy a post that shows its body, so ours can too.
   for (const where of ["page", "feed"] as const) {
-    for (const post of untouched) {
+    for (const post of posts) {
       const item = photocopy(post);
+      // A changed post has our version of it beside the original.
+      for (const ours of item.querySelectorAll(`[${OURS}]`)) ours.remove();
       const card = find(item, `ol-${PAGE.post}`);
       if (!card || fillPost(card, planted, where).length > 0) continue;
       // It has no page of its own to open.
@@ -111,6 +114,14 @@ function drawFeedItem(posts: Element[], planted: Planted): Element | undefined {
   }
   return undefined;
 }
+
+const isVotedOn = (el: Element) =>
+  find(el, `:is(${PAGE.upvote}, ${PAGE.downvote})[aria-pressed=true]`) !== undefined;
+/** The site colors in the vote buttons of what someone has voted on, and a copy would keep that. */
+export const unvotedFirst = (els: Element[]): Element[] => [
+  ...els.filter((el) => !isVotedOn(el)),
+  ...els.filter(isVotedOn),
+];
 
 type Votes = { up: HTMLElement; down: HTMLElement; score: HTMLElement };
 function votesOf(copy: Element): Votes | undefined {

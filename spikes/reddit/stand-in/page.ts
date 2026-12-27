@@ -27,6 +27,7 @@ function arrive(): void {
   graphql("UserCommunityAchievements", { subredditId: "t5_1stand" });
   const metrics = JSON.stringify({ meta: { page_type: "stand-in" } });
   navigator.sendBeacon("/svc/shreddit/perfMetrics", metrics);
+  announce();
   trackViews();
 }
 
@@ -107,6 +108,48 @@ customElements.define(
   },
 );
 
+// Two things the first run on Reddit suggested. Some styles depend on the name of an element further
+// up, and a comment's buttons are only finished some time after the comment arrives.
+const pageStyles = new CSSStyleSheet();
+pageStyles.replaceSync(`
+  shreddit-comment details[open] [icon-name="add-circle"] { display: none; }
+  shreddit-comment-action-row > shreddit-vote-animations { display: none; }
+  screen-reader-alert-outlet { position: absolute; width: 1px; height: 1px; overflow: hidden; }`);
+document.adoptedStyleSheets = [pageStyles];
+
+customElements.define(
+  "shreddit-comment-action-row",
+  class extends HTMLElement {
+    connectedCallback() {
+      setTimeout(() => {
+        if (this.shadowRoot) return;
+        this.querySelector("shreddit-vote-animations")?.remove();
+        const votes = voteHtml(
+          this.getAttribute("comment-id") ?? "",
+          Number(this.getAttribute("score")),
+        );
+        this.attachShadow({
+          mode: "open",
+        }).innerHTML = `<div>${votes}<slot name="comment-reply"></slot></div>`;
+      }, 600);
+    }
+  },
+);
+
+/** Tells screen readers which page this is, since they can't tell when there's no reload. */
+function announce(): void {
+  document.querySelector("screen-reader-alert-outlet")?.remove();
+  const outlet = document.createElement("screen-reader-alert-outlet");
+  outlet.innerHTML = `<faceplate-screen-reader-content aria-live="polite"><span></span></faceplate-screen-reader-content>`;
+  document.querySelector("shreddit-app")?.append(outlet);
+  // Filled in a moment later, or a screen reader wouldn't notice.
+  const title = document.querySelector("shreddit-post h1")?.textContent;
+  setTimeout(() => {
+    const words = outlet.querySelector("span");
+    if (words) words.textContent = title ? `${title} : r/StandIn` : "r/StandIn";
+  }, 100);
+}
+
 customElements.define(
   "shreddit-composer",
   class extends HTMLElement {
@@ -130,9 +173,13 @@ customElements.define(
   },
 );
 
-const nearTheEnd = new IntersectionObserver((entries) => {
-  for (const { isIntersecting, target } of entries) if (isIntersecting) loadMore(target);
-});
+// Before the end is on screen, so whether more posts come doesn't depend on a pixel or two.
+const nearTheEnd = new IntersectionObserver(
+  (entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) loadMore(target);
+  },
+  { rootMargin: "300px" },
+);
 customElements.define(
   "faceplate-partial",
   class extends HTMLElement {

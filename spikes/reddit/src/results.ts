@@ -53,7 +53,10 @@ function loads(
   isRight: (visit: Visit) => boolean,
 ): Pick<Line, "state" | "detail"> {
   const bad = visits.filter(
-    (v) => !isRight(v) || v.originalFrames > 0 || v.elsewhere.length > 0 || v.missing.length > 0,
+    (v) =>
+      !isRight(v) ||
+      v.originalFrames > 0 ||
+      [...v.elsewhere, ...v.missing, ...v.different].length > 0,
   );
   const frames = visits.reduce((sum, visit) => sum + visit.originalFrames, 0);
   return {
