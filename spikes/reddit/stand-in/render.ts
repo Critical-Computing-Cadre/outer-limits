@@ -13,7 +13,18 @@ export type Quirks = {
 export const pageStart = (title: string) => `<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><title>${title} : r/StandIn</title><script src="/page.js" defer></script></head>
 <body><shreddit-app>`;
-export const pageEnd = (main: string) => `<main>${main}</main></shreddit-app></body></html>`;
+export const pageEnd = (main: string) => `<main>${main}</main>
+<flex-left-nav-container><faceplate-partial loading="programmatic" src="${LEFT_NAV}"></faceplate-partial></flex-left-nav-container>
+<aside><faceplate-partial loading="programmatic" src="${RIGHT_RAIL}"></faceplate-partial></aside>
+</shreddit-app></body></html>`;
+
+const LEFT_NAV = "/svc/shreddit/partial/l/1abc/common-left-nav";
+const RIGHT_RAIL = "/svc/shreddit/partial/p/1abc/subreddit-right-rail";
+/** The two sidebars, which the site fetches once the page is up. */
+export const SIDEBARS: Record<string, string> = {
+  [LEFT_NAV]: "<reddit-sidebar-nav>Communities</reddit-sidebar-nav>",
+  [RIGHT_RAIL]: "<shreddit-subreddit-header>About this community</shreddit-subreddit-header>",
+};
 
 export function feedPage(
   posts: StandInPost[],
@@ -76,7 +87,8 @@ function postHtml(post: StandInPost, where: "feed" | "page", quirks: Quirks): st
 function commentHtml(comment: StandInComment, post: StandInPost): string {
   return `<shreddit-comment thingid="${comment.id}" postid="${post.id}" author="${comment.author}" score="${comment.score}">
   <details open role="article"><summary><svg icon-name="add-circle" width="16" height="16"><rect width="16" height="16"/></svg>
-    ${person(comment.author, "comment_author")}</summary>
+    ${person(comment.author, "comment_author")}
+    <faceplate-timeago><time>1d ago</time></faceplate-timeago></summary>
     <div slot="comment"><p>${comment.body}</p></div>
     <shreddit-comment-action-row comment-id="${comment.id}" score="${comment.score}">
       ${voteHtml(comment.id, comment.score)}<button slot="comment-reply" type="button">Reply</button>

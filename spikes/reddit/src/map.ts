@@ -23,6 +23,11 @@ export const PAGE = {
   recent: "recent-posts",
   // Tells screen readers the title of the page someone has just gone to.
   announcer: "screen-reader-alert-outlet",
+  time: "faceplate-timeago",
+  // A piece of the page that's fetched later. Both sidebars come this way.
+  partial: "faceplate-partial",
+  leftSidebar: "reddit-sidebar-nav",
+  rightSidebar: "aside shreddit-subreddit-header",
   feed: "shreddit-feed",
   // In a feed, each post sits in one of these, with an `hr` after it. Ads are `shreddit-ad-post`.
   feedItem: "article",

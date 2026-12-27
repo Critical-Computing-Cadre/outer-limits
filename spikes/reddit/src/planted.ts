@@ -1,5 +1,12 @@
 /** What a study shows in place of a real post, or adds to a feed. */
-export type PlantedComment = { id: string; author: string; body: string; score: number };
+export type PlantedComment = {
+  id: string;
+  author: string;
+  body: string;
+  score: number;
+  /** How long ago it says it was written. Otherwise the same as the comment it's drawn like. */
+  when?: string;
+};
 export type Planted = {
   id: string;
   title: string;

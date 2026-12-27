@@ -65,6 +65,17 @@ One pass by a person, in the same browser profile and community. "The owner's po
 10. **Press Save results.** It saves `try-results.json`, with no titles, names, or IDs in it.
 11. **Check that nothing got out:** turn the extension off in `chrome://extensions`, and reload the owner's post. It should have no new vote and no "test" comment. Your own post should still have your vote. If something did get through, take it off.
 
+### If part of the page is missing
+
+The popup can turn on one half of the extension at a time, to find out which half a problem comes from. Open the owner's post while it's changed, click the extension, and open **Try each half by itself**. After each press, wait ten seconds and note what's missing. Don't press anything on the post.
+
+1. **Only change:** our post shows, and less is blocked.
+2. **Only block:** the original shows, and nothing can be sent.
+3. **Both again:** the usual way.
+4. Press **Save results**. It says which pieces of the page never came, and what the browser had drawn by then.
+
+### If something else goes wrong
+
 If you ever see the original, or "This page isn't available", keep going if you can. That's a result too, and the file will say which part was missing.
 
 ## What we learned
@@ -138,9 +149,11 @@ The feed stays hidden until our posts are in it, for up to three seconds. Otherw
 - The sidebar's list of recent posts is hidden, since it would give the original's title.
 - The box to search and sort comments is hidden too.
 
-## What the first try on Reddit showed
+## What trying it on Reddit showed
 
-On 2026-12-27, in Chrome 159. The post was changed on all three loads, the original never showed, and two votes on the post were caught. Nothing got out. Three things were wrong:
+Both on 2026-12-27, in Chrome 159.
+
+**First try.** The post was changed on all three loads, the original never showed, and two votes on the post were caught. Nothing got out. Three things were wrong:
 
 | What was wrong                                | What we think caused it                                                           | What we did                                       |
 | --------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -148,7 +161,14 @@ On 2026-12-27, in Chrome 159. The post was changed on all three loads, the origi
 | Two icons showed where Reddit shows one       | A style that depends on the name of an element further up, which our copy renames | Styles are compared, and copied where they differ |
 | Screen readers were told the original's title | Reddit announces each page's title                                                | We change the announcement                        |
 
-The first two causes are our best guess. The reports don't record styles, so we made the stand-in go wrong in the same way and fixed that. The next try on Reddit will show whether it was right.
+**Second try.** All three were right. A vote on the post, a vote on a comment, and a new comment showed, were still there after a reload, and never left the browser. Next to a screenshot of the original, some differences were left:
+
+| What was wrong                                    | Where it stands                                                                                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both sidebars and the account picture never came  | Not fixed. It only happens while the post is changed. Either half of the extension could be stopping them, so the popup can now try one at a time. |
+| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                                                                              |
+| A new comment said it was a day old               | Fixed. It says "now".                                                                                                                              |
+| The words of a comment start a few pixels too low | Not fixed. The results now say which part is taller.                                                                                               |
 
 ## The stand-in
 

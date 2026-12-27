@@ -17,7 +17,7 @@ export function mineFrom(actions: Action[]): Mine {
     }
     if (kind === "comment" && value.trim() !== "") {
       const id = `t1_mine${comments.length + 1}`;
-      comments.push({ on: target, id, author: "You", body: value.trim(), score: 1 });
+      comments.push({ on: target, id, author: "You", body: value.trim(), score: 1, when: "now" });
     }
   }
   return { votes, comments };

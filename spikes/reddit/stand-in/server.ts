@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { build } from "esbuild";
 import { readBody, type SeenRequest } from "../src/requests.ts";
 import { POSTS } from "./posts.ts";
-import { feedItems, feedPage, pageEnd, pageStart, postPage } from "./render.ts";
+import { feedItems, feedPage, pageEnd, pageStart, postPage, SIDEBARS } from "./render.ts";
 
 const PER_PAGE = 10;
 
@@ -63,7 +63,9 @@ export async function startStandIn(): Promise<StandIn> {
     // `?short` is a feed with a single post in it.
     const perPage = url.searchParams.has("short") ? 1 : PER_PAGE;
     const posts = POSTS.slice(start, start + perPage);
-    if (url.pathname.startsWith("/svc/")) {
+    if (SIDEBARS[url.pathname]) {
+      response.end(SIDEBARS[url.pathname]);
+    } else if (url.pathname.startsWith("/svc/")) {
       response.end(feedItems(posts, start + PER_PAGE < POSTS.length));
     } else response.end(pageStart("Home") + pageEnd(feedPage(posts, POSTS[1], perPage > 1)));
   });

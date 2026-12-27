@@ -16,6 +16,11 @@ import {
 // The popup's first part: change a post, and see how the checks are going.
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const HALVES = {
+  "only-change": { change: true, second: false },
+  "only-block": { change: false, second: true },
+  both: { change: true, second: true },
+};
 const LABELS: Record<Line["state"], string> = {
   pass: "Passed",
   fail: "Failed",
@@ -34,14 +39,20 @@ async function read(): Promise<Results> {
 }
 
 export async function drawTry(problem?: string): Promise<void> {
-  const { change } = await readSettings();
+  const { change, second, changedIds } = await readSettings();
+  const isOn = changedIds.length > 0;
   const all = await read();
   get("changed").textContent =
     problem ??
-    (change
-      ? "One post is changed. Reload any other Reddit page that was already open."
-      : "Nothing is changed. Open the post you want to change, then press the button.");
-  get("stop").hidden = !change;
+    (!isOn
+      ? "Nothing is changed. Open the post you want to change, then press the button."
+      : !change
+        ? "Only blocking. The original shows. Just look, and don't press anything on it."
+        : !second
+          ? "Only changing. Less is blocked. Just look, and don't press anything on it."
+          : "One post is changed. Reload any other Reddit page that was already open.");
+  get("stop").hidden = !isOn;
+  for (const id of Object.keys(HALVES)) get<HTMLButtonElement>(id).disabled = !isOn;
   get("results").replaceChildren(
     ...results(all).map(({ state, what, detail }) => {
       const line = document.createElement("li");
@@ -86,6 +97,12 @@ get("change").addEventListener("click", async () => {
   const changedIds = [post.id, REPOTTING.id];
   await use({ ...NOTHING_CHANGED, changedIds, originalTitle: post.title, change: true }, tab);
 });
+
+for (const [id, half] of Object.entries(HALVES)) {
+  get(id).addEventListener("click", async () => {
+    await use({ ...(await readSettings()), ...half }, await openTab());
+  });
+}
 
 get("stop").addEventListener("click", async () => use(NOTHING_CHANGED, await openTab()));
 

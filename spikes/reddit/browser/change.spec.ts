@@ -59,6 +59,59 @@ test("our comments have everything a real one has, and their arrows work", async
   expect(await visits(extension)).toMatchObject([{ different: [] }]);
 });
 
+test("the sidebars come, and it's noted if they don't", async ({ visit, extension }) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(page.getByText("About this community")).toBeVisible();
+  await expect
+    .poll(async () => (await visits(extension))[0]?.around)
+    .toMatchObject({ left: true, right: true, waiting: [] });
+  await page.goto(`${page.url()}?stuck`);
+  await expect
+    .poll(async () => (await visits(extension))[1]?.around)
+    .toMatchObject({
+      left: false,
+      right: false,
+      waiting: [
+        "programmatic: /svc/shreddit/partial/l/{id}/common-left-nav",
+        "programmatic: /svc/shreddit/partial/p/{id}/subreddit-right-rail",
+      ],
+    });
+});
+
+test("notes a part of a comment that's taller than the original's", async ({
+  visit,
+  extension,
+}) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(ours(page, WATERING.comments[2]?.id ?? "")).toBeVisible();
+  await expect.poll(async () => (await visits(extension))[0]?.drawn).toBe(true);
+  expect((await visits(extension))[0]?.sizes).toEqual([]);
+  await page.evaluate((name) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`[${name}] div[slot=comment] { padding-top: 7px !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, OURS);
+  await expect
+    .poll(async () => (await visits(extension))[0]?.sizes[0])
+    // More than 7, since the padding also keeps its paragraph's margin inside it.
+    .toMatch(/^ol-shreddit-comment > details > div: \d+ px taller$/);
+});
+
+test("the comment box is one line until it's used", async ({ visit }) => {
+  const page = await visit(CHANGED_PAGE, change);
+  await expect(commentButton(page)).toBeHidden();
+  const height = async () => (await page.locator("ol-comment-box form").boundingBox())?.height ?? 0;
+  expect(await height()).toBeLessThan(50);
+  await box(page).click();
+  await expect(commentButton(page)).toBeVisible();
+  await box(page).fill("Half a thought");
+  await page.getByRole("heading", { name: WATERING.title }).click();
+  await expect(commentButton(page)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("heading", { name: WATERING.title }).click();
+  await expect(commentButton(page)).toBeHidden();
+});
+
 test("a screen reader is told the changed title", async ({ visit, originalSeen }) => {
   const page = await visit(CHANGED_PAGE, change);
   await expect(page.locator("screen-reader-alert-outlet")).toHaveText(
@@ -262,6 +315,7 @@ test("a vote and a comment are drawn, and are still there after going away and b
       String(WATERING.score + 1),
     );
     await expect(page.getByText("What I think")).toHaveCount(1);
+    await expect(ours(page, "t1_mine1").locator("faceplate-timeago, time")).toHaveText("now");
     await expect(post.locator("[name=comments-action-button]")).toContainText(
       String(WATERING.comments.length + 1),
     );

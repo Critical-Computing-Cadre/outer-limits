@@ -11,6 +11,10 @@ const visit = (more: Partial<Visit>): Visit => ({
   missing: [],
   drawn: true,
   different: [],
+  sizes: [],
+  leftOut: [],
+  parts: "both",
+  around: { left: true, right: true, waiting: [], paints: [], marks: [] },
   addedAt: null,
   ...more,
 });
@@ -30,6 +34,14 @@ test("three clean loads of the post pass, and one frame of the original fails", 
   expect(states({ visits: [visit({ drawn: false, missing: ["votes"] })] }).page).toBe("fail");
   expect(states({ visits: [visit({ elsewhere: ["aside > a"] })] }).page).toBe("fail");
   expect(states({ visits: [visit({ different: ["div > button: missing"] })] }).page).toBe("fail");
+});
+
+test("the page around the post passes with both sidebars, and only counts normal loads", () => {
+  const around = { left: true, right: false, waiting: ["x"], paints: [], marks: [] };
+  expect(states({ visits: [visit({})] }).around).toBe("pass");
+  expect(states({ visits: [visit({ around })] }).around).toBe("fail");
+  const half = visit({ around, parts: "only change", originalFrames: 9 });
+  expect(states({ visits: [half] })).toMatchObject({ around: "not yet", page: "not yet" });
 });
 
 test("the feed passes with the added post at place 3", () => {

@@ -67,6 +67,15 @@ export function drawComment(like: Element, comment: PlantedComment): HTMLElement
   swapWords(copy, [[copy.getAttribute("author"), comment.author]]);
   fillBody(body, comment.body);
   hidePeople(copy, comment.author, false);
+  const time = find(copy, `ol-${PAGE.time}`);
+  if (time && comment.when) {
+    const words = find(time, "time") ?? time;
+    words.textContent = comment.when;
+    // These hold the full date of the comment it was drawn like.
+    for (const name of ["datetime", "title", "ts"]) {
+      for (const el of [time, words]) el.removeAttribute(name);
+    }
+  }
   copy.setAttribute(OURS, comment.id);
   copy.setAttribute("score", String(comment.score));
   showMineOn(copy, undefined, 0);

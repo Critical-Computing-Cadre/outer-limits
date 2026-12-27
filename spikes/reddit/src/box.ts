@@ -13,8 +13,10 @@ export function drawBox(postId: string): HTMLElement {
     :host { display: block; margin: 16px 0; }
     form { display: flex; flex-direction: column; border: 1px solid var(--color-neutral-border, #8888); border-radius: 20px; padding: 8px 16px; }
     form:focus-within { border-color: var(--color-neutral-border-strong, currentColor); }
-    textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0; resize: vertical; min-height: 24px; field-sizing: content; }
+    textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0; resize: none; min-height: 24px; field-sizing: content; }
     div { display: flex; justify-content: flex-end; gap: 8px; }
+    /* One line until it's used, like the site's own. */
+    form:not(:focus-within, :has(textarea:not(:placeholder-shown))) div { display: none; }
     button { font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
     button[type=reset] { color: inherit; background: var(--color-secondary-background, #8883); }
     button[type=submit] { color: #fff; background: var(--color-brand-background, #0a449b); }`);

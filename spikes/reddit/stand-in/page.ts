@@ -184,10 +184,18 @@ customElements.define(
   "faceplate-partial",
   class extends HTMLElement {
     connectedCallback() {
-      nearTheEnd.observe(this);
+      if (this.getAttribute("loading") !== "programmatic") nearTheEnd.observe(this);
+      // `?stuck` is a page whose sidebars never come.
+      else if (!location.search.includes("stuck")) loadSidebar(this);
     }
   },
 );
+
+/** Unlike a feed's next posts, this stays, with what it fetched inside it. */
+async function loadSidebar(partial: Element): Promise<void> {
+  if (partial.childElementCount > 0) return;
+  partial.innerHTML = await (await fetch(partial.getAttribute("src") ?? "")).text();
+}
 
 async function loadMore(partial: Element): Promise<void> {
   nearTheEnd.unobserve(partial);

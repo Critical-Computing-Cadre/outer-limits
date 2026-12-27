@@ -114,11 +114,55 @@ export function differences(copy: Element): string[] {
     const source = sources.get(el);
     if (!source?.isConnected || !el.matches(TO_COMPARE) || isInVoteButton(el)) return [];
     if (takesSpace(el) === takesSpace(source)) return [];
-    const parents = [el.parentElement?.parentElement, el.parentElement, el];
-    const where = parents.flatMap((parent) => parent?.localName ?? []).join(" > ");
-    return [`${where}: ${takesSpace(source) ? "missing" : "extra"}`];
+    return [`${whereIs(el)}: ${takesSpace(source) ? "missing" : "extra"}`];
   });
 }
+
+const heightOf = (el: Element) => el.getBoundingClientRect().height;
+const topOf = (el: Element) =>
+  el.getBoundingClientRect().top - (el.parentElement?.getBoundingClientRect().top ?? 0);
+
+/**
+ * The parts of a copy that are taller than the original's, or lower down inside what holds them.
+ * That's only a fault where both have the same number of lines, as short comments do.
+ */
+export function sizeDifferences(copy: Element): string[] {
+  const parts = [...everyElement(copy)].flatMap((el) => {
+    const source = sources.get(el);
+    const isComparable = source?.isConnected && !isInVoteButton(el);
+    if (!isComparable || !takesSpace(el) || !takesSpace(source)) return [];
+    const isInTheSame = el !== copy && sources.get(el.parentElement ?? el) === source.parentElement;
+    return [
+      {
+        el,
+        taller: Math.round(heightOf(el) - heightOf(source)),
+        lower: isInTheSame ? Math.round(topOf(el) - topOf(source)) : 0,
+      },
+    ];
+  });
+  const isTaller = parts.filter(({ taller }) => taller !== 0).map(({ el }) => el);
+  return parts.flatMap(({ el, taller, lower }) => {
+    // What holds a taller part is taller too, which says nothing new.
+    const isCause = taller !== 0 && !isTaller.some((other) => other !== el && el.contains(other));
+    return [
+      ...(isCause ? [`${whereIs(el)}: ${taller} px taller`] : []),
+      ...(lower !== 0 ? [`${whereIs(el)}: ${lower} px lower`] : []),
+    ];
+  });
+}
+
+/** The parts of an original that show, but that we left out of its copy, by the site's own names. */
+export function leftOut(copy: Element): string[] {
+  const copied = new Set([...copy.children].map((child) => sources.get(child)));
+  return [...(sources.get(copy)?.children ?? [])]
+    .filter((child) => !copied.has(child) && child.slot && takesSpace(child))
+    .map((child) => (/^[a-z][a-z_-]*$/.test(child.slot) ? child.slot : "?"));
+}
+
+const whereIs = (el: Element) =>
+  [el.parentElement?.parentElement, el.parentElement, el]
+    .flatMap((parent) => parent?.localName ?? [])
+    .join(" > ");
 
 /** The original is made invisible, but it still takes up the space it would if it weren't. */
 function takesSpace(el: Element): boolean {

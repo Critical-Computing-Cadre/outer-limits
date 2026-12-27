@@ -1,3 +1,4 @@
+import { lookAround, NOTHING_AROUND, watchPaints } from "./around.ts";
 import { BOX, drawBox } from "./box.ts";
 import { type Action, catchActions } from "./catch.ts";
 import { OURS, photocopy } from "./copy.ts";
@@ -11,7 +12,7 @@ import {
   showMineOn,
   unvotedFirst,
 } from "./fill.ts";
-import { catchUp, follow, wrongCopies } from "./follow.ts";
+import { allNotes, catchUp, follow, NO_NOTES } from "./follow.ts";
 import type { GuardSettings } from "./guard.ts";
 import { PAGE } from "./map.ts";
 import { mineFrom } from "./mine.ts";
@@ -237,7 +238,7 @@ function showMine(): void {
 /** The site may still be building what we copied, so our copies keep up with it for a while. */
 function keepUp(): void {
   if (catchUp()) showMine();
-  visit.different = wrongCopies();
+  Object.assign(visit, allNotes());
   saveSoon();
 }
 
@@ -269,7 +270,9 @@ const newVisit = (byClick: boolean): Visit => ({
   elsewhere: [],
   missing: [],
   drawn: false,
-  different: [],
+  ...NO_NOTES,
+  parts: settings?.change ? (settings.second ? "both" : "only change") : "only block",
+  around: NOTHING_AROUND,
   addedAt: null,
 });
 let visit = newVisit(false);
@@ -283,10 +286,24 @@ function moved(): void {
   save();
   path = location.pathname;
   visit = newVisit(true);
+  arrivedAt = performance.now();
   draw();
 }
 
+/** The page around the post comes in over some seconds, so this looks again until it should have. */
+function noteAround(): void {
+  if (performance.now() - arrivedAt > AROUND_MS) return;
+  visit.around = lookAround();
+  saveSoon();
+}
+const AROUND_MS = 30_000;
+let arrivedAt = 0;
+
 function keepRecords(id: string, title: string): void {
+  // The settings weren't here yet when this was first made.
+  visit = newVisit(false);
+  watchPaints();
+  setInterval(noteAround, 1000);
   new OriginalWatch(
     { id, title },
     () => {
