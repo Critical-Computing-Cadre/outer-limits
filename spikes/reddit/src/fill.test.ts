@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test } from "vitest";
 import { buildPost } from "../stand-in/testing.ts";
-import { OURS, photocopy } from "./copy.ts";
+import { OURS, photocopy, sourceOf } from "./copy.ts";
 import { fillPost, placeInFeed } from "./fill.ts";
 import { allText } from "./parts.ts";
 import type { Planted } from "./planted.ts";
@@ -138,6 +138,28 @@ describe("placeInFeed", () => {
     const feed = feedOf(2);
     expect(placeInFeed(feed, added, 3)).toBe("done");
     expect(order(feed).filter(Boolean).at(-1)).toBe("t3_added");
+  });
+
+  test("is drawn like a post this person hasn't voted on, if there is one", () => {
+    const feed = feedOf(3);
+    const [first, second, third] = [...feed.querySelectorAll("shreddit-post")];
+    for (const voted of [first, second]) {
+      voted?.shadowRoot?.querySelector("button[upvote]")?.setAttribute("aria-pressed", "true");
+    }
+    placeInFeed(feed, added, 3);
+    expect(sourceOf(feed.querySelector(`[${OURS}="t3_added"]`) as Element)).toBe(third);
+  });
+
+  test("can be drawn like the changed post, without a second copy of our version of it", () => {
+    const feed = feedOf(2);
+    const [first, second] = [...feed.querySelectorAll("shreddit-post")] as HTMLElement[];
+    second?.shadowRoot?.querySelector("button[upvote]")?.setAttribute("aria-pressed", "true");
+    const changed = photocopy(first as Element);
+    fillPost(changed, planted, "feed");
+    first?.after(changed);
+    placeInFeed(feed, added, 3);
+    expect(feed.querySelectorAll(`[${OURS}="${planted.id}"]`)).toHaveLength(1);
+    expect(sourceOf(feed.querySelector(`[${OURS}="t3_added"]`) as Element)).toBe(first);
   });
 
   test("has none of the words of the post it was copied from, and leads nowhere", () => {

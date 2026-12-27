@@ -47,7 +47,7 @@ test("marks the open post as changed, shows the results, and puts everything bac
   const saved = await (await import("node:fs/promises")).readFile(await file.path(), "utf8");
   expect(JSON.parse(saved)).toMatchObject({
     visits: [{ page: "post", drawn: true }],
-    actions: [{ kind: "vote", on: "post" }],
+    actions: [{ kind: "vote", on: "post", value: "up" }],
   });
   expect(saved).not.toMatch(/Original|original_|1chang/);
 

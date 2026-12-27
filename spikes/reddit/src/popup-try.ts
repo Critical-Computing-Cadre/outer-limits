@@ -102,7 +102,12 @@ get("save-results").addEventListener("click", async () => {
     browser: /(Chrome|Firefox)\/\d+/.exec(navigator.userAgent)?.[0] ?? "unknown",
     results: results({ visits, actions, leaks, seen }),
     visits: visits.map(({ id: _, ...visit }) => visit),
-    actions: actions.map(({ kind, target }) => ({ kind, on: kinds[target.slice(0, 2)] })),
+    actions: actions.map(({ kind, target, value }) => ({
+      kind,
+      on: kinds[target.slice(0, 2)],
+      // Which arrow. Anything else here would be the words of a comment.
+      ...(kind === "vote" && { value }),
+    })),
     leaks,
     seen: seen.map(({ place, planted, ms }) => ({ place, planted, ms })),
   };

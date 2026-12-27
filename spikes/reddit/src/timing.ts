@@ -8,7 +8,8 @@ import { everyElement, ownText } from "./parts.ts";
  */
 export function coverPosts(): () => void {
   const style = addStyle(
-    `${PAGE.feed}, ${PAGE.feed} *, ${PAGE.post}, ${PAGE.post} ~ :not([${OURS}]), ${PAGE.recent} {
+    `${PAGE.feed}, ${PAGE.feed} *, ${PAGE.post}, ${PAGE.post} ~ :not([${OURS}]), ${PAGE.recent},
+    ${PAGE.announcer} {
       visibility: hidden !important;
     }`,
   );

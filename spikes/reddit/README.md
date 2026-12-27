@@ -54,8 +54,8 @@ When you've finished, turn the extension off in `chrome://extensions`.
 One pass by a person, in the same browser profile and community. "The owner's post" is the one that gets changed. The extension counts as you go, so you only have to use the site. Throughout, you should never see the original.
 
 1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**.
-2. **Change the post:** open the owner's post, click the extension, and press **Change the post on this page**. The page reloads, and the post is now "Water every plant once a week. That's the whole secret."
-3. **Press the up arrow and post the comment "test".** Reload the page. Both should still be there.
+2. **Open the owner's post and take a screenshot** of the post and its comments, to compare with later. Then click the extension and press **Change the post on this page**. The page reloads, and the post is now "Water every plant once a week. That's the whole secret."
+3. **Press three things:** the up arrow under the post, once, so 128 turns into 129. The up arrow under the first comment, once, so 41 turns into 42. Then post the comment "test". Reload the page. All three should still be there.
 4. **Reload it once more on a slow connection:** open the developer tools (Cmd+Option+I, or F12 on Windows), open **Network**, and change **No throttling** to **Slow 4G**. Then change it back and close the tools.
 5. **Open the community's page.** "Repotted this one today and it already looks happier" should be the third post. Reload it once.
 6. **Click the changed post, and go back. Do it twice.**
@@ -120,6 +120,10 @@ An added post is a copy of one of the feed's other posts. Comments are copies of
 
 The feed stays hidden until our posts are in it, for up to three seconds. Otherwise they'd pop in among the real ones.
 
+**Reddit goes on building a post after its words are showing,** so a copy made early can be half-finished. Each copy follows its original until nothing has changed for ten seconds (`src/follow.ts`). If a part is added or moved, we make the copy again. If only a style differs, we copy the style. The results list any button, link, picture, or number that shows in one but not the other.
+
+**Screen readers are told the title of each page,** in a hidden element near the end of the page. We put the study's title there instead.
+
 **The comment box is ours,** so the site's code never hears the typing. The typing now has two barriers as well.
 
 **To check the original never shows,** the extension looks on every frame, and also looks for its title elsewhere on the page.
@@ -128,9 +132,22 @@ The feed stays hidden until our posts are in it, for up to three seconds. Otherw
 
 - **Share, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
 - Your own comment is signed "You", not with your username.
+- If someone had already voted on the original, the copy may keep the color Reddit gave its vote buttons.
 - The address of the page still has the original's title in it.
 - The sidebar's list of recent posts is hidden, since it would give the original's title.
 - The box to search and sort comments is hidden too.
+
+## What the first try on Reddit showed
+
+On 2026-12-27, in Chrome 159. The post was changed on all three loads, the original never showed, and two votes on the post were caught. Nothing got out. Three things were wrong:
+
+| What was wrong                                | What we think caused it                                                           | What we did                                       |
+| --------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Our comments had no arrows or score           | We copied a comment before Reddit had finished it                                 | Copies now follow the original                    |
+| Two icons showed where Reddit shows one       | A style that depends on the name of an element further up, which our copy renames | Styles are compared, and copied where they differ |
+| Screen readers were told the original's title | Reddit announces each page's title                                                | We change the announcement                        |
+
+The first two causes are our best guess. The reports don't record styles, so we made the stand-in go wrong in the same way and fixed that. The next try on Reddit will show whether it was right.
 
 ## The stand-in
 

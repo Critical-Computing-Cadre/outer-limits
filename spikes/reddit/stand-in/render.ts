@@ -75,8 +75,12 @@ function postHtml(post: StandInPost, where: "feed" | "page", quirks: Quirks): st
 
 function commentHtml(comment: StandInComment, post: StandInPost): string {
   return `<shreddit-comment thingid="${comment.id}" postid="${post.id}" author="${comment.author}" score="${comment.score}">
-  <details open role="article"><summary>${person(comment.author, "comment_author")}</summary>
-    <div slot="comment"><p>${comment.body}</p></div>${voteHtml(comment.id, comment.score)}</details>
+  <details open role="article"><summary><svg icon-name="add-circle" width="16" height="16"><rect width="16" height="16"/></svg>
+    ${person(comment.author, "comment_author")}</summary>
+    <div slot="comment"><p>${comment.body}</p></div>
+    <shreddit-comment-action-row comment-id="${comment.id}" score="${comment.score}">
+      ${voteHtml(comment.id, comment.score)}<button slot="comment-reply" type="button">Reply</button>
+    </shreddit-comment-action-row></details>
 </shreddit-comment>`;
 }
 

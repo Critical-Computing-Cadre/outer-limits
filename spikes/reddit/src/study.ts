@@ -2,11 +2,21 @@ import { BOX, drawBox } from "./box.ts";
 import { type Action, catchActions } from "./catch.ts";
 import { OURS, photocopy } from "./copy.ts";
 import { placeOf } from "./decide.ts";
-import { drawComment, feedItems, fillPost, placeInFeed, showMineOn } from "./fill.ts";
+import {
+  drawComment,
+  drawFeedItem,
+  feedItems,
+  fillPost,
+  placeInFeed,
+  showMineOn,
+  unvotedFirst,
+} from "./fill.ts";
+import { catchUp, follow, wrongCopies } from "./follow.ts";
 import type { GuardSettings } from "./guard.ts";
 import { PAGE } from "./map.ts";
 import { mineFrom } from "./mine.ts";
-import { ADDED_PLACE, type Planted, REPOTTING, WATERING } from "./planted.ts";
+import { everyElement, ownText } from "./parts.ts";
+import { ADDED_PLACE, type Planted, type PlantedComment, REPOTTING, WATERING } from "./planted.ts";
 import { halfVisible, SeenPosts } from "./seen.ts";
 import {
   type Arrival,
@@ -54,8 +64,10 @@ async function start(): Promise<void> {
     planted = { ...WATERING, id };
     if (settings.change) hideOriginal(id);
     keepRecords(id, settings.originalTitle);
-    new MutationObserver(draw).observe(document, { childList: true, subtree: true });
+    const anything = { childList: true, characterData: true, subtree: true };
+    new MutationObserver(draw).observe(document, anything);
     draw();
+    if (settings.change) setInterval(keepUp, 500);
   } catch (problem) {
     // Without the extension's other half there's no study, so the site is left as it was.
     showPage();
@@ -98,8 +110,6 @@ function acted(action: Action): void {
 
 type Attempt = { since: number; missing: string[] };
 const attempts = new WeakMap<Element, Attempt>();
-/** For each list of comments we've drawn, the site's own comment they're drawn like. */
-const drawnLike = new WeakMap<Element, Element>();
 let nextTry = 0;
 
 /** Draws whatever isn't drawn yet. Runs after every change to the page, so it's quick when done. */
@@ -110,7 +120,10 @@ function draw(): void {
   if (settings.change) {
     const unfinished = originals.filter((original) => !changed(original));
     const isAdded = !feed || placeInFeed(feed, REPOTTING, ADDED_PLACE) === "done";
+    const added = feed?.querySelector(`[${OURS}="${REPOTTING.id}"]`)?.closest(PAGE.feedItem);
+    if (feed && added) follow(added, () => drawFeedItem(feed, REPOTTING));
     renameTab();
+    renameAnnouncement();
     clearTimeout(nextTry);
     if (unfinished.length > 0) nextTry = window.setTimeout(draw, 100);
     visit.drawn = originals.length > 0 && originals.every((o) => drawnFor(o) !== undefined);
@@ -138,13 +151,22 @@ function changed(original: Element): boolean {
   attempt.missing = fillPost(copy, planted, where);
   const drawing: Element[] = [copy];
   if (where === "page") {
-    const comments = original.parentElement?.querySelectorAll(PAGE.comment) ?? [];
-    const like = [...comments].find((c) => drawComment(c, { ...REPOTTING, score: 0 }));
-    if (like) drawing.push(drawBox(planted.id), drawThread(like, planted));
+    const thread = drawThread(original, planted);
+    if (thread) drawing.push(drawBox(planted.id), thread);
     else attempt.missing.push("a comment to copy");
   }
   if (attempt.missing.length === 0) {
     original.after(...drawing);
+    const { parentElement } = original;
+    const post = planted;
+    follow(copy, () => {
+      const now = parentElement?.querySelector(`${PAGE.post}[id="${post.id}"]`);
+      const next = now && photocopy(now);
+      return next && fillPost(next, post, where).length === 0 ? next : undefined;
+    });
+    for (const thread of drawing.filter((el) => el.matches(`[${OURS}=thread]`))) {
+      for (const [i, comment] of post.comments.entries()) followComment(thread, i, comment);
+    }
     showMine();
     return true;
   }
@@ -153,12 +175,27 @@ function changed(original: Element): boolean {
   return true;
 }
 
-function drawThread(like: Element, { comments }: Planted): Element {
+function drawThread(original: Element, { comments }: Planted): Element | undefined {
   const thread = document.createElement("div");
   thread.setAttribute(OURS, "thread");
-  thread.append(...comments.flatMap((comment) => drawComment(like, comment) ?? []));
-  drawnLike.set(thread, like);
-  return thread;
+  thread.append(
+    ...comments.flatMap((comment) => drawLikeAny(original.parentElement, comment) ?? []),
+  );
+  return thread.childElementCount === comments.length ? thread : undefined;
+}
+
+function followComment(thread: Element, index: number, comment: PlantedComment): void {
+  const drawing = thread.children[index];
+  if (drawing) follow(drawing, () => drawLikeAny(thread.parentElement, comment));
+}
+
+/** Draws a comment like one of the site's own on this page. */
+function drawLikeAny(page: Element | null, comment: PlantedComment): HTMLElement | undefined {
+  for (const like of unvotedFirst([...(page?.querySelectorAll(PAGE.comment) ?? [])])) {
+    const drawing = drawComment(like, comment);
+    if (drawing) return drawing;
+  }
+  return undefined;
 }
 
 function notAvailable(): Element {
@@ -173,17 +210,35 @@ function notAvailable(): Element {
 function showMine(): void {
   const mine = mineFrom(actions);
   for (const thread of document.querySelectorAll(`[${OURS}=thread]`)) {
-    const like = drawnLike.get(thread);
     for (const comment of mine.comments) {
-      const isDrawn = thread.querySelector(`[${OURS}="${comment.id}"]`);
-      const drawing = like && !isDrawn && drawComment(like, comment);
-      if (drawing) thread.prepend(drawing);
+      if (thread.querySelector(`[${OURS}="${comment.id}"]`)) continue;
+      const drawing = drawLikeAny(thread.parentElement, comment);
+      if (!drawing) continue;
+      thread.prepend(drawing);
+      followComment(thread, 0, comment);
     }
   }
-  for (const copy of document.querySelectorAll(`[${OURS}^=t]`)) {
+  for (const copy of document.querySelectorAll(`[${OURS}^=t1_], [${OURS}^=t3_]`)) {
     const id = copy.getAttribute(OURS) ?? "";
     const comments = mine.comments.filter((comment) => comment.on === id);
     showMineOn(copy, mine.votes[id], comments.length);
+  }
+}
+
+/** The site may still be building what we copied, so our copies keep up with it for a while. */
+function keepUp(): void {
+  if (catchUp()) showMine();
+  visit.different = wrongCopies();
+  saveSoon();
+}
+
+/** The site reads the original's title out to screen readers. */
+function renameAnnouncement(): void {
+  const announcer = document.querySelector(PAGE.announcer);
+  if (!announcer || !planted || !settings?.originalTitle) return;
+  for (const text of [...everyElement(announcer)].flatMap(ownText)) {
+    const renamed = text.data.replaceAll(settings.originalTitle, () => planted?.title ?? "");
+    if (renamed !== text.data) text.data = renamed;
   }
 }
 
@@ -205,6 +260,7 @@ const newVisit = (byClick: boolean): Visit => ({
   elsewhere: [],
   missing: [],
   drawn: false,
+  different: [],
   addedAt: null,
 });
 let visit = newVisit(false);
