@@ -480,13 +480,18 @@ test("records each post seen in a scroll of 30, once, in order", async ({ visit,
     await posts.nth(i).scrollIntoViewIfNeeded();
     await page.waitForTimeout(40);
   }
-  await settle(page);
-  const list = ((await kept(extension, "seen")) as Seen[][])[0] ?? [];
+  const saved = async () => ((await kept(extension, "seen")) as Seen[][])[0] ?? [];
+  // A post that appears just as the list is saved has no time yet. The next save puts that right.
+  await expect
+    .poll(async () => (await saved()).slice(29).map((s) => s.ms > 0))
+    .toEqual(expect.arrayContaining([true]));
+  await expect.poll(async () => (await saved()).filter((s) => s.ms <= 0)).toEqual([]);
+  const list = await saved();
   const real = POSTS.map((post) => post.id);
   const expected = [...real.slice(0, 2), REPOTTING.id, ...real.slice(2, 29)];
   expect(list.slice(0, 30).map((s) => s.id)).toEqual(expected);
   expect(list.slice(0, 30).map((s) => s.place)).toEqual(expected.map((_, i) => i + 1));
   expect(new Set(list.map((s) => s.id)).size).toBe(list.length);
   expect(list.filter((s) => s.planted).map((s) => s.id)).toEqual([CHANGED, REPOTTING.id]);
-  expect(list.every((s) => s.ms > 0 && s.firstSeen > 0)).toBe(true);
+  expect(list.filter((s) => s.firstSeen <= 0)).toEqual([]);
 });
