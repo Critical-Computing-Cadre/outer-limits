@@ -1,8 +1,9 @@
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 import { OURS } from "../src/copy.ts";
 import { WATERING } from "../src/planted.ts";
+import type { Visit } from "../src/state.ts";
 import { CHANGED, pathOf } from "../stand-in/posts.ts";
-import { expect, settle, test } from "./extension.ts";
+import { expect, kept, settle, test } from "./extension.ts";
 
 /** Opened as a page of its own, so it has to be told which tab it would be sitting over. */
 async function openPopup(context: BrowserContext, extension: Worker): Promise<Page> {
@@ -26,7 +27,7 @@ test("marks the open post as changed, shows the results, and puts everything bac
 
   const popup = await openPopup(context, extension);
   await expect(popup.getByText("Nothing is changed")).toBeVisible();
-  await expect(popup.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(5);
+  await expect(popup.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(6);
 
   await popup.getByRole("button", { name: "Change the post on this page" }).click();
   await page.bringToFront();
@@ -51,8 +52,24 @@ test("marks the open post as changed, shows the results, and puts everything bac
   });
   expect(saved).not.toMatch(/Original|original_|1chang/);
 
+  // Each half by itself, to find out which one a problem comes from.
+  const compare = popup.getByText("Try each half by itself");
+  await compare.click();
+  await popup.getByRole("button", { name: "Only block" }).click();
+  await page.bringToFront();
+  await expect(page.getByRole("heading", { name: "Original title 1" })).toBeVisible();
+  await popup.getByRole("button", { name: "Only change" }).click();
+  await page.bringToFront();
+  await expect(page.getByRole("heading", { name: WATERING.title })).toBeVisible();
+  await popup.getByRole("button", { name: "Both again" }).click();
+  await page.bringToFront();
+  await expect(page.getByRole("heading", { name: WATERING.title })).toBeVisible();
+  await expect
+    .poll(async () => ((await kept(extension, "visit:")) as Visit[]).map((v) => v.parts))
+    .toEqual(["both", "only block", "only change", "both"]);
+
   await popup.getByRole("button", { name: "Clear results" }).click();
-  await expect(popup.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(5);
+  await expect(popup.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(6);
   await popup.getByRole("button", { name: "Put the original back" }).click();
   await page.bringToFront();
   await expect(page.getByRole("heading", { name: "Original title 1" })).toBeVisible();

@@ -45,6 +45,22 @@ describe("decide", () => {
     expect(decide(named("WriteThing"), onPost, reads)).toBe("block");
   });
 
+  test("lets a page's first activity log go, unless it mentions a comment", () => {
+    const log = (info: object) =>
+      request({
+        url: "https://www.reddit.com/svc/shreddit/events",
+        body: { kind: "json", value: { info: [{ post: { id: CHANGED }, ...info }] } },
+      });
+    for (const place of [onPost, inFeed]) {
+      const first = { ...place, firstLog: true };
+      expect(decide(log({}), first, READS)).toBe("let through");
+      expect(decide(log({}), place, READS)).toBe("block");
+      expect(decide(log({ comment: { body_text: "my words" } }), first, READS)).toBe("block");
+      expect(decide({ ...log({}), body: { kind: "unreadable" } }, first, READS)).toBe("block");
+      expect(decide(vote(CHANGED), first, READS)).toBe("block");
+    }
+  });
+
   test("in a feed, blocks a vote on a changed post and lets one on a real post through", () => {
     expect(decide(vote(CHANGED), inFeed, READS)).toBe("block");
     expect(decide(vote("t3_1zzzzz"), inFeed, READS)).toBe("let through");

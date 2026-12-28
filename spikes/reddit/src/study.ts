@@ -1,3 +1,4 @@
+import { lookAround, NOTHING_AROUND, noteSent, watchPaints, watchReads } from "./around.ts";
 import { BOX, drawBox } from "./box.ts";
 import { type Action, catchActions } from "./catch.ts";
 import { OURS, photocopy } from "./copy.ts";
@@ -11,7 +12,7 @@ import {
   showMineOn,
   unvotedFirst,
 } from "./fill.ts";
-import { catchUp, follow, wrongCopies } from "./follow.ts";
+import { allNotes, catchUp, follow, NO_NOTES } from "./follow.ts";
 import type { GuardSettings } from "./guard.ts";
 import { PAGE } from "./map.ts";
 import { mineFrom } from "./mine.ts";
@@ -21,6 +22,7 @@ import { halfVisible, SeenPosts } from "./seen.ts";
 import {
   type Arrival,
   type Message,
+  PAGE_SENT,
   SETTINGS_ARRIVED,
   type Settings,
   type Visit,
@@ -36,7 +38,15 @@ const LIMIT_MS = 3000;
 let settings: Settings | undefined;
 let actions: Action[] = [];
 let planted: Planted | undefined;
-const tell = (message: Message) => chrome.runtime.sendMessage(message);
+
+/**
+ * Tells the background script something. When the extension is updated, reloaded, or turned off, a
+ * page that's already open keeps this script but can't reach the rest. The page goes on working,
+ * but there's nobody left to tell.
+ */
+async function tell(message: Message): Promise<Arrival | undefined> {
+  return chrome.runtime?.id ? chrome.runtime.sendMessage(message) : undefined;
+}
 
 /** Shows the page's posts and feed. Nothing to do once they're showing. */
 let uncover: (() => void) | undefined;
@@ -46,6 +56,10 @@ let isLate = false;
 
 async function start(): Promise<void> {
   uncover = coverPosts();
+  for (const name of ["pointerdown", "keydown"]) addEventListener(name, touched, true);
+  document.addEventListener(PAGE_SENT, (event) =>
+    noteSent(JSON.parse((event as CustomEvent<string>).detail)),
+  );
   document.addEventListener("DOMContentLoaded", () => {
     draw();
     setTimeout(() => {
@@ -75,6 +89,13 @@ async function start(): Promise<void> {
   }
 }
 
+/** From now on, what the page sends could be about something this person did. */
+function touched(event: Event): void {
+  if (!event.isTrusted) return;
+  for (const name of ["pointerdown", "keydown"]) removeEventListener(name, touched, true);
+  tell({ type: "touched" });
+}
+
 function showPage(): void {
   uncover?.();
   uncover = undefined;
@@ -83,7 +104,8 @@ function showPage(): void {
 /** Tells the background script which page this is. By the time it answers, its rules are up. */
 async function arrive(): Promise<void> {
   const first = settings === undefined;
-  const arrival: Arrival = await tell({ type: "arrived", path: location.pathname });
+  const arrival = await tell({ type: "arrived", path: location.pathname, isLoad: first });
+  if (!arrival) return;
   settings = arrival.settings;
   if (!first) return;
   actions = arrival.actions;
@@ -228,7 +250,7 @@ function showMine(): void {
 /** The site may still be building what we copied, so our copies keep up with it for a while. */
 function keepUp(): void {
   if (catchUp()) showMine();
-  visit.different = wrongCopies();
+  Object.assign(visit, allNotes());
   saveSoon();
 }
 
@@ -252,6 +274,11 @@ function renameTab(): void {
 
 // ---- Keeping a record --------------------------------------------------------------------------
 
+function partsOf(settings: Settings | undefined): Visit["parts"] {
+  if (!settings?.change) return "only block";
+  return settings.second ? "both" : "only change";
+}
+
 const newVisit = (byClick: boolean): Visit => ({
   id: `${Date.now()}-${crypto.randomUUID()}`,
   page: "other",
@@ -260,7 +287,9 @@ const newVisit = (byClick: boolean): Visit => ({
   elsewhere: [],
   missing: [],
   drawn: false,
-  different: [],
+  ...NO_NOTES,
+  parts: partsOf(settings),
+  around: NOTHING_AROUND,
   addedAt: null,
 });
 let visit = newVisit(false);
@@ -274,10 +303,25 @@ function moved(): void {
   save();
   path = location.pathname;
   visit = newVisit(true);
+  arrivedAt = performance.now();
   draw();
 }
 
+/** The page around the post comes in over some seconds, so this looks again until it should have. */
+function noteAround(): void {
+  if (performance.now() - arrivedAt > AROUND_MS) return;
+  visit.around = lookAround(arrivedAt);
+  saveSoon();
+}
+const AROUND_MS = 30_000;
+let arrivedAt = 0;
+
 function keepRecords(id: string, title: string): void {
+  // The settings weren't here yet when this was first made.
+  visit = newVisit(false);
+  watchPaints();
+  watchReads();
+  setInterval(noteAround, 1000);
   new OriginalWatch(
     { id, title },
     () => {

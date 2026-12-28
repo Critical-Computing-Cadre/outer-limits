@@ -53,7 +53,7 @@ When you've finished, turn the extension off in `chrome://extensions`.
 
 One pass by a person, in the same browser profile and community. "The owner's post" is the one that gets changed. The extension counts as you go, so you only have to use the site. Throughout, you should never see the original.
 
-1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**.
+1. **Reload the extension:** open `chrome://extensions` and press the round arrow on **Outer Limits test**. If it has an **Errors** button, press that and then **Clear all**. Then reload any Reddit page that's already open.
 2. **Open the owner's post and take a screenshot** of the post and its comments, to compare with later. Then click the extension and press **Change the post on this page**. The page reloads, and the post is now "Water every plant once a week. That's the whole secret."
 3. **Press three things:** the up arrow under the post, once, so 128 turns into 129. The up arrow under the first comment, once, so 41 turns into 42. Then post the comment "test". Reload the page. All three should still be there.
 4. **Reload it once more on a slow connection:** open the developer tools (Cmd+Option+I, or F12 on Windows), open **Network**, and change **No throttling** to **Slow 4G**. Then change it back and close the tools.
@@ -65,7 +65,21 @@ One pass by a person, in the same browser profile and community. "The owner's po
 10. **Press Save results.** It saves `try-results.json`, with no titles, names, or IDs in it.
 11. **Check that nothing got out:** turn the extension off in `chrome://extensions`, and reload the owner's post. It should have no new vote and no "test" comment. Your own post should still have your vote. If something did get through, take it off.
 
+### If part of the page is missing
+
+The popup can turn on one half of the extension at a time, to find out which half a problem comes from. Open the owner's post while it's changed, click the extension, and open **Try each half by itself**. After each press, wait ten seconds and note what's missing. Don't press anything on the post.
+
+1. **Only change:** our post shows, and less is blocked.
+2. **Only block:** the original shows, and nothing can be sent.
+3. **Both again:** the usual way.
+4. Press **Save results**. It has a timeline of what the page asked for and what we stopped, and lists the pieces that never came.
+5. Press **Clear results** before going on with the checklist, since what got out during the comparison counts against it.
+
+### If something else goes wrong
+
 If you ever see the original, or "This page isn't available", keep going if you can. That's a result too, and the file will say which part was missing.
+
+Chrome's list of errors for the extension may say "A preload for … is found, but is not used". You can ignore it. It's about a file the site asks for twice, and Chrome gives the same warning without the extension. Our script is named because the page's requests pass through it.
 
 ## What we learned
 
@@ -97,8 +111,8 @@ What someone does to a changed post is stopped twice.
 
 1. **The first catches the click or key press** before the site's code sees it (`src/catch.ts`), and tells us what it was.
 2. **The second stops the request,** in case the first missed something. It has two halves:
-   - **A guard in the page** stands in front of the page's own ways of sending things, and looks inside each request (`src/guard.ts`). On a changed post's own page it lets only reads through. Anywhere else, it holds back what names a changed post, or can't be read.
-   - **The browser's own blocking,** on a changed post's own page only (`src/background.ts`). It stops everything from that tab that isn't a read, even what the guard can't see.
+   - **A guard in the page** stands in front of the page's own ways of sending things, and looks inside each request (`src/guard.ts`). On a changed post's own page it lets only reads through, and the page's first message to the site's log of what people do ([ADR 5](../../docs/adr/0005-let-a-page-say-it-was-opened.md)). Anywhere else, it holds back what names a changed post, or can't be read.
+   - **The browser's own blocking,** on a changed post's own page only (`src/background.ts`). It stops everything from that tab that isn't a read, even what the guard can't see. The way out for that first message is shut once it has gone, or once someone touches the page.
 
 A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barriers ever fail, it says so.
 
@@ -106,7 +120,7 @@ A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barrier
 
 - **In a feed, there's only the guard,** and it can't see what's sent from a frame or a worker inside the page. The leak watcher can. In the reports, nothing was written from a service worker. They didn't say whether a request came from a frame.
 - **The site's keyboard shortcuts** might vote on the original while it's hidden. Only the second barrier would stop that.
-- **The page is told "OK" with nothing in it** when the guard holds something back. We don't know yet how Reddit takes that.
+- **The page is told "OK" with nothing in it** when the guard holds something back (`src/answer.ts`). A real answer may say more. Reddit needed it once that we know of, and there may be others.
 
 ## Changing a post
 
@@ -130,16 +144,19 @@ The feed stays hidden until our posts are in it, for up to three seconds. Otherw
 
 **What doesn't work yet:**
 
-- **Share, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
+- **Share, Repost, the "…" menu, and Reply do nothing** on a changed post, though each press is recorded.
 - Your own comment is signed "You", not with your username.
+- If the extension is updated or reloaded while a page is open, the page keeps working but nothing done there is recorded until it's reloaded.
 - If someone had already voted on the original, the copy may keep the color Reddit gave its vote buttons.
 - The address of the page still has the original's title in it.
 - The sidebar's list of recent posts is hidden, since it would give the original's title.
 - The box to search and sort comments is hidden too.
 
-## What the first try on Reddit showed
+## What trying it on Reddit showed
 
-On 2026-12-27, in Chrome 159. The post was changed on all three loads, the original never showed, and two votes on the post were caught. Nothing got out. Three things were wrong:
+Both on 2026-12-27, in Chrome 159.
+
+**First try.** The post was changed on all three loads, the original never showed, and two votes on the post were caught. Nothing got out. Three things were wrong:
 
 | What was wrong                                | What we think caused it                                                           | What we did                                       |
 | --------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -147,7 +164,29 @@ On 2026-12-27, in Chrome 159. The post was changed on all three loads, the origi
 | Two icons showed where Reddit shows one       | A style that depends on the name of an element further up, which our copy renames | Styles are compared, and copied where they differ |
 | Screen readers were told the original's title | Reddit announces each page's title                                                | We change the announcement                        |
 
-The first two causes are our best guess. The reports don't record styles, so we made the stand-in go wrong in the same way and fixed that. The next try on Reddit will show whether it was right.
+**Second try.** All three were right. A vote on the post, a vote on a comment, and a new comment showed, were still there after a reload, and never left the browser. Next to a screenshot of the original, some differences were left:
+
+| What was wrong                                    | Where it stands                                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both sidebars and the account picture never came  | See the comparison below.                                                                                                                           |
+| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                                                                               |
+| A new comment said it was a day old               | Fixed. It says "now".                                                                                                                               |
+| The words of a comment start a few pixels too low | Not fixed. We thought it was the circle we put in place of a picture, and that didn't change it on Reddit. The results now say which styles differ. |
+| The repost button was missing                     | Fixed. We only copy the parts of a post we know, and we didn't know that one.                                                                       |
+
+**The comparison.** We expected hiding the original to be what kept the sidebars away. It was the blocking:
+
+| What was on   | Visits | Both sidebars came |
+| ------------- | ------ | ------------------ |
+| Only changing | 3      | 3                  |
+| Only blocking | 1      | 0                  |
+| Both          | 5      | 0                  |
+
+**Third try.** A timeline of each page's requests showed the rest. Reddit did fetch both sidebars, and never put them on the page. The difference was the page's first message to its activity log, `/svc/shreddit/events`. It normally gets an answer of 1,735 characters, and later ones get 2. We were giving the first an empty answer too, and Reddit then reported an error in its own code. When that log was let out, the sidebars came.
+
+So the first message may now go, and only that one. [ADR 5](../../docs/adr/0005-let-a-page-say-it-was-opened.md) says why, and what else we considered. The next try on Reddit will show whether the first message alone is enough.
+
+We also fixed something that turned out not to be the cause. A request made with `XMLHttpRequest` never reached its last state when we stopped it, so code waiting for that would wait for ever. Reddit's log doesn't use it, but other parts might.
 
 ## The stand-in
 

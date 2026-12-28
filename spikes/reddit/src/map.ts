@@ -23,6 +23,11 @@ export const PAGE = {
   recent: "recent-posts",
   // Tells screen readers the title of the page someone has just gone to.
   announcer: "screen-reader-alert-outlet",
+  time: "faceplate-timeago",
+  // A piece of the page that's fetched later. Both sidebars come this way.
+  partial: "faceplate-partial",
+  leftSidebar: "reddit-sidebar-nav",
+  rightSidebar: "aside shreddit-subreddit-header",
   feed: "shreddit-feed",
   // In a feed, each post sits in one of these, with an `hr` after it. Ads are `shreddit-ad-post`.
   feedItem: "article",
@@ -52,6 +57,12 @@ export const WRITES = [
   { what: "delete a comment", path: GRAPHQL, operation: "DeleteComment" },
   { what: "tracking, which can hold a new comment's words", path: "/svc/shreddit/events" },
 ] as const;
+
+/**
+ * The site's log of what people do. The first one after a page loads says the page was opened, and
+ * Reddit only shows its sidebars once that's been answered. Later ones can hold a comment's words.
+ */
+export const ACTIVITY: ReadRule = { method: "POST", path: /^\/svc\/shreddit\/events$/ };
 
 /** Every GET we saw only read something, and a post and its comments came by GET. */
 export const READS: ReadRule[] = [

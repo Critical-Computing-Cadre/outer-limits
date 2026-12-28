@@ -1,5 +1,7 @@
+import type { Around } from "./around.ts";
 import type { Action } from "./catch.ts";
 import type { Place } from "./decide.ts";
+import type { Notes } from "./follow.ts";
 import type { PageReport } from "./look.ts";
 import type { RequestReport } from "./requests.ts";
 import type { Seen } from "./seen.ts";
@@ -53,6 +55,8 @@ export async function readSettings(): Promise<Settings> {
 
 /** The name of the message that carries the settings into the page's own world. */
 export const SETTINGS_ARRIVED = "outer-limits:settings";
+/** And of the one that says what the page has sent, or tried to. */
+export const PAGE_SENT = "outer-limits:sent";
 
 /** The post a tab is showing on its own page. */
 export type OpenPost = { id: string; title: string };
@@ -70,15 +74,17 @@ export type Visit = {
   /** Parts of the post we couldn't find. */
   missing: string[];
   drawn: boolean;
-  /** Buttons, links, pictures, and numbers that only show in the original, or only in our copy. */
-  different: string[];
+  /** Which halves were on. Only a page with both counts towards the results. */
+  parts: "both" | "only change" | "only block";
+  around: Around;
   /** The place in the feed of the post we added. */
   addedAt: number | null;
-};
+} & Notes;
 
 /** What the pages tell the background script. */
 export type Message =
-  | { type: "arrived"; path: string }
+  | { type: "arrived"; path: string; isLoad: boolean }
+  | { type: "touched" }
   | { type: "acted"; action: Action }
   | { type: "visited"; visit: Visit }
   | { type: "saw"; seen: Seen[] };

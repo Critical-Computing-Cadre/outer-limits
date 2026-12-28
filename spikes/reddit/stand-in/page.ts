@@ -15,11 +15,19 @@ function graphql(operation: string, variables: object): void {
   });
 }
 
-function track(info: object[]): void {
-  const request = new XMLHttpRequest();
-  request.open("POST", "/svc/shreddit/events");
-  request.setRequestHeader("content-type", "application/json");
-  request.send(JSON.stringify({ CSRF: "token", info }));
+function track(info: object[]): Promise<Response> {
+  return fetch("/svc/shreddit/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ CSRF: "token", info }),
+  });
+}
+
+/** The first log of a page that was just loaded. Its answer is the only one with much in it. */
+async function logOpening(): Promise<string> {
+  const id = document.querySelector("shreddit-post[view-context=page]")?.id;
+  const info = [{ action: "load", adblock: { enabled: false }, ...(id && { post: { id } }) }];
+  return (await track(info)).text();
 }
 
 /** Everything the site does once a page, or a new piece of one, is showing. */
@@ -74,7 +82,7 @@ customElements.define(
       root.innerHTML = `<slot name="full-post-link"></slot><slot name="credit-bar"></slot>
         <slot name="title"></slot><slot name="text-body"></slot>
         <rpl-action-bar><div data-testid="action-row"><span>${votes}</span>${toComments}
-        <slot name="share-button"><shreddit-post-share-button permalink="${link}">
+        <slot name="repost-button"></slot><slot name="share-button"><shreddit-post-share-button permalink="${link}">
         <button type="button">Share</button></shreddit-post-share-button></slot></div></rpl-action-bar>`;
       root.querySelector("a")?.addEventListener("click", (event) => {
         event.preventDefault();
@@ -114,6 +122,8 @@ const pageStyles = new CSSStyleSheet();
 pageStyles.replaceSync(`
   shreddit-comment details[open] [icon-name="add-circle"] { display: none; }
   shreddit-comment-action-row > shreddit-vote-animations { display: none; }
+  rpl-dropdown { display: contents; }
+  img { vertical-align: middle; }
   screen-reader-alert-outlet { position: absolute; width: 1px; height: 1px; overflow: hidden; }`);
 document.adoptedStyleSheets = [pageStyles];
 
@@ -184,10 +194,23 @@ customElements.define(
   "faceplate-partial",
   class extends HTMLElement {
     connectedCallback() {
-      nearTheEnd.observe(this);
+      if (this.getAttribute("loading") !== "programmatic") nearTheEnd.observe(this);
     }
   },
 );
+
+/**
+ * Fetches the sidebars, but only shows them once the first log has had its full answer. Reddit did
+ * the same: with an empty answer it fetched them and never showed them.
+ */
+async function loadSidebars(answer: Promise<string>): Promise<void> {
+  // `?stuck` is a page whose sidebars never come.
+  if (location.search.includes("stuck")) return;
+  for (const partial of document.querySelectorAll("faceplate-partial[loading=programmatic]")) {
+    const html = await (await fetch(partial.getAttribute("src") ?? "")).text();
+    if ((await answer).length > 2) partial.innerHTML = html;
+  }
+}
 
 async function loadMore(partial: Element): Promise<void> {
   nearTheEnd.unobserve(partial);
@@ -229,4 +252,5 @@ document.addEventListener("click", (event) => {
   open(link.pathname);
 });
 
+loadSidebars(logOpening());
 arrive();
