@@ -1,9 +1,9 @@
 import { emptyResponse, finishEmpty, forgetAnswer } from "./answer.ts";
-import { decide, placeOf } from "./decide.ts";
-import { ACTIVITY, READS } from "./map.ts";
+import { decide, isActivity, placeOf } from "./decide.ts";
+import { READS } from "./map.ts";
 import { describeRequest, parseText, type SeenRequest } from "./requests.ts";
 
-export type GuardSettings = { on: boolean; changedIds: string[]; activity: boolean };
+export type GuardSettings = { on: boolean; changedIds: string[] };
 type Body = SeenRequest["body"];
 
 /** Something the page sent, or tried to, and what came of it. Holds nobody's words or names. */
@@ -14,7 +14,8 @@ export type Sent = { at: number; line: string };
  * runs in the page itself, so it can look inside a request, which Chrome doesn't let an extension do
  * while there's still time to block it. It can't see what's sent from a frame or a worker.
  *
- * Until the settings arrive it holds everything that isn't a read, rather than letting it go.
+ * Until the settings arrive it holds everything that isn't a read, rather than letting it go. The
+ * page's first activity log may go, as long as nobody has pressed or typed anything.
  */
 export function guardPage(
   win: Window & typeof globalThis,
@@ -25,14 +26,22 @@ export function guardPage(
   const ready = arriving.then((arrived) => {
     settings = arrived;
   });
+  let firstLog = true;
+  for (const name of ["pointerdown", "keydown"]) {
+    const touched = (event: Event) => {
+      if (event.isTrusted) firstLog = false;
+    };
+    win.addEventListener(name, touched, true);
+  }
   const fullUrl = (url: string) => new URL(url, win.location.href).href;
   const allowed = (method: string, url: string, body: Body): boolean => {
     if (!settings) return false;
     if (!settings.on) return true;
-    const place = placeOf(win.location.pathname, settings.changedIds);
+    const place = { ...placeOf(win.location.pathname, settings.changedIds), firstLog };
     const seen = { method, url: fullUrl(url), type: "page", tabId: 0, body };
-    const reads = settings.activity ? [...READS, ACTIVITY] : READS;
-    return decide(seen, place, reads) === "let through";
+    const isAllowed = decide(seen, place, READS) === "let through";
+    if (isActivity(seen)) firstLog = false;
+    return isAllowed;
   };
   /** Starts a line in the timeline. Call what it returns once it's known what came of it. */
   const noting = (method: string, url: string, body: Body, how: string) => {

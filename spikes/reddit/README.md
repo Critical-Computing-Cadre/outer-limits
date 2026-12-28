@@ -71,10 +71,9 @@ The popup can turn on one half of the extension at a time, to find out which hal
 
 1. **Only change:** our post shows, and less is blocked.
 2. **Only block:** the original shows, and nothing can be sent.
-3. **Block all but the activity log:** our post shows, and the only thing let out is the site's own log of what people do. If this brings the missing part back, the page was waiting for the log's answer.
-4. **Both again:** the usual way.
-5. Press **Save results**. It has a timeline of what the page asked for and what we stopped, and lists the pieces that never came.
-6. Press **Clear results** before going on with the checklist, since what got out during the comparison counts against it.
+3. **Both again:** the usual way.
+4. Press **Save results**. It has a timeline of what the page asked for and what we stopped, and lists the pieces that never came.
+5. Press **Clear results** before going on with the checklist, since what got out during the comparison counts against it.
 
 ### If something else goes wrong
 
@@ -112,8 +111,8 @@ What someone does to a changed post is stopped twice.
 
 1. **The first catches the click or key press** before the site's code sees it (`src/catch.ts`), and tells us what it was.
 2. **The second stops the request,** in case the first missed something. It has two halves:
-   - **A guard in the page** stands in front of the page's own ways of sending things, and looks inside each request (`src/guard.ts`). On a changed post's own page it lets only reads through. Anywhere else, it holds back what names a changed post, or can't be read.
-   - **The browser's own blocking,** on a changed post's own page only (`src/background.ts`). It stops everything from that tab that isn't a read, even what the guard can't see.
+   - **A guard in the page** stands in front of the page's own ways of sending things, and looks inside each request (`src/guard.ts`). On a changed post's own page it lets only reads through, and the page's first message to the site's log of what people do ([ADR 5](../../docs/adr/0005-let-a-page-say-it-was-opened.md)). Anywhere else, it holds back what names a changed post, or can't be read.
+   - **The browser's own blocking,** on a changed post's own page only (`src/background.ts`). It stops everything from that tab that isn't a read, even what the guard can't see. The way out for that first message is shut once it has gone, or once someone touches the page.
 
 A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barriers ever fail, it says so.
 
@@ -121,7 +120,7 @@ A **leak watcher** (`src/leaks.ts`) then checks what really left. If the barrier
 
 - **In a feed, there's only the guard,** and it can't see what's sent from a frame or a worker inside the page. The leak watcher can. In the reports, nothing was written from a service worker. They didn't say whether a request came from a frame.
 - **The site's keyboard shortcuts** might vote on the original while it's hidden. Only the second barrier would stop that.
-- **The page is told "OK" with nothing in it** when the guard holds something back (`src/answer.ts`). A real answer may say more, and we don't know yet how much of that Reddit needs. We won't let the site's activity log out to get round this, since it can hold the words of a new comment.
+- **The page is told "OK" with nothing in it** when the guard holds something back (`src/answer.ts`). A real answer may say more. Reddit needed it once that we know of, and there may be others.
 
 ## Changing a post
 
@@ -167,13 +166,13 @@ Both on 2026-12-27, in Chrome 159.
 
 **Second try.** All three were right. A vote on the post, a vote on a comment, and a new comment showed, were still there after a reload, and never left the browser. Next to a screenshot of the original, some differences were left:
 
-| What was wrong                                    | Where it stands                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Both sidebars and the account picture never came  | See the comparison below.                                                                  |
-| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                      |
-| A new comment said it was a day old               | Fixed. It says "now".                                                                      |
-| The words of a comment start a few pixels too low | Fixed. The circle we put in place of a picture sat lower on its line than the picture did. |
-| The repost button was missing                     | Fixed. We only copy the parts of a post we know, and we didn't know that one.              |
+| What was wrong                                    | Where it stands                                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both sidebars and the account picture never came  | See the comparison below.                                                                                                                           |
+| Our comment box was big before anyone used it     | Fixed. It's one line until it's used.                                                                                                               |
+| A new comment said it was a day old               | Fixed. It says "now".                                                                                                                               |
+| The words of a comment start a few pixels too low | Not fixed. We thought it was the circle we put in place of a picture, and that didn't change it on Reddit. The results now say which styles differ. |
+| The repost button was missing                     | Fixed. We only copy the parts of a post we know, and we didn't know that one.                                                                       |
 
 **The comparison.** We expected hiding the original to be what kept the sidebars away. It was the blocking:
 
@@ -183,9 +182,11 @@ Both on 2026-12-27, in Chrome 159.
 | Only blocking | 1      | 0                  |
 | Both          | 5      | 0                  |
 
-Before the sidebars, a normal page sends two kinds of write. One is a beacon, and a page never hears what came of those. The other is the activity log, `/svc/shreddit/events`. So the page is probably waiting for the log's answer.
+**Third try.** A timeline of each page's requests showed the rest. Reddit did fetch both sidebars, and never put them on the page. The difference was the page's first message to its activity log, `/svc/shreddit/events`. It normally gets an answer of 1,735 characters, and later ones get 2. We were giving the first an empty answer too, and Reddit then reported an error in its own code. When that log was let out, the sidebars came.
 
-There was a fault in how we answered. When we stopped a request made with `XMLHttpRequest`, it never reached its last state, so code that waits for that would wait for ever. Now it ends like one that worked. The stand-in's sidebars wait in this way too, and they never came until this was fixed. The next try on Reddit will show whether it was the cause there.
+So the first message may now go, and only that one. [ADR 5](../../docs/adr/0005-let-a-page-say-it-was-opened.md) says why, and what else we considered. The next try on Reddit will show whether the first message alone is enough.
+
+We also fixed something that turned out not to be the cause. A request made with `XMLHttpRequest` never reached its last state when we stopped it, so code waiting for that would wait for ever. Reddit's log doesn't use it, but other parts might.
 
 ## The stand-in
 

@@ -12,7 +12,7 @@ import { REPOTTING } from "../src/planted.ts";
 import type { SeenRequest } from "../src/requests.ts";
 import type { Settings } from "../src/state.ts";
 import { CHANGED, ORIGINAL_WORDS } from "../stand-in/posts.ts";
-import { type StandIn, startStandIn } from "../stand-in/server.ts";
+import { isOpeningLog, type StandIn, startStandIn } from "../stand-in/server.ts";
 
 const EXTENSION = new URL("../dist/chrome-for-tests", import.meta.url).pathname;
 
@@ -76,7 +76,6 @@ const BARRIERS_ONLY: Settings = {
   change: false,
   first: true,
   second: true,
-  activity: false,
 };
 
 /** Runs in the page. On every frame, looks for the words anywhere a person could see them. */
@@ -106,9 +105,15 @@ function watchForWords(words: string): void {
 /** Long enough for anything the page was going to send to have arrived. */
 export const settle = (page: Page) => page.waitForTimeout(400);
 
-/** What reached the site that names this post, or one of its comments. */
+/** What reached the site besides the first log of each page, which the barriers let go. */
+export const afterOpening = (writes: SeenRequest[]): SeenRequest[] =>
+  writes.filter((write) => !isOpeningLog(write));
+
+/** What reached the site after that and names this post, or one of its comments. */
 export function about(writes: SeenRequest[], postId: string): SeenRequest[] {
-  return writes.filter((w) => JSON.stringify([w.url, w.body]).includes(postId.slice(3)));
+  return afterOpening(writes).filter((w) =>
+    JSON.stringify([w.url, w.body]).includes(postId.slice(3)),
+  );
 }
 
 /** What the extension kept, such as the actions it caught or the leaks it saw. */

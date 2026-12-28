@@ -4,7 +4,7 @@ import { ADDED_PLACE, REPOTTING, WATERING } from "../src/planted.ts";
 import type { Seen } from "../src/seen.ts";
 import type { Visit } from "../src/state.ts";
 import { CHANGED, ORDINARY, POSTS, pathOf } from "../stand-in/posts.ts";
-import { about, expect, kept, settle, test } from "./extension.ts";
+import { about, afterOpening, expect, kept, settle, test } from "./extension.ts";
 
 const CHANGED_PAGE = pathOf(CHANGED);
 const ours = (page: Page, id: string) => page.locator(`[${OURS}="${id}"]`);
@@ -28,7 +28,7 @@ test("the post's page shows only the changed post", async ({
   await expect(page).toHaveTitle(`${WATERING.title} : r/StandIn`);
   await settle(page);
   expect(originalSeen).toEqual([]);
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
   expect(await visits(extension)).toMatchObject([
     { page: "post", byClick: false, originalFrames: 0, elsewhere: [], missing: [], drawn: true },
   ]);
@@ -55,7 +55,7 @@ test("our comments have everything a real one has, and their arrows work", async
   expect(await kept(extension, "action:")).toEqual([
     { kind: "vote", target: comment.id, value: "up" },
   ]);
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
   expect(await visits(extension)).toMatchObject([{ different: [] }]);
 });
 
@@ -91,18 +91,26 @@ test("keeps a timeline of what the page asked for and what we stopped", async ({
     .poll(() => timeline(0))
     .toContain("GET /svc/shreddit/partial/l/{id}/common-left-nav, 200");
   const lines = (await timeline(0)) ?? [];
-  expect(lines).toContain("POST /svc/shreddit/events by xhr, stopped");
+  expect(lines).toContain("POST /svc/shreddit/events by fetch, 200 text/plain, 1735 characters");
+  expect(lines).toContain("POST /svc/shreddit/events by fetch, stopped");
   expect(lines).toContain("POST /svc/shreddit/graphql UserCommunityAchievements by fetch, stopped");
   expect(lines).toContain("POST /svc/shreddit/perfMetrics by beacon, stopped");
-  const sidebar = lines.findIndex((line) => line.includes("common-left-nav"));
-  expect(sidebar).toBeGreaterThan(lines.findIndex((line) => line.includes("events")));
+  const times = (await visits(extension))[0]?.around.timeline.map((line) =>
+    Number.parseInt(line, 10),
+  );
+  expect(times).toEqual(times?.toSorted((a, b) => a - b));
 
   await visit(CHANGED_PAGE, { change: true, second: false });
-  const answer = "200 application/json, 2 characters";
-  await expect.poll(() => timeline(1)).toContain(`POST /svc/shreddit/events by xhr, ${answer}`);
+  await expect
+    .poll(() => timeline(1))
+    .toContain(
+      "POST /svc/shreddit/graphql UserCommunityAchievements by fetch, 200 application/json, 2 characters",
+    );
   expect(await timeline(1)).toContain(
-    `POST /svc/shreddit/graphql UserCommunityAchievements by fetch, ${answer}`,
+    "POST /svc/shreddit/events by fetch, 200 text/plain, 2 characters",
   );
+  // The browser lists these too, without saying they weren't reads.
+  expect((await timeline(1))?.filter((line) => /^GET .*(events|graphql),/.test(line))).toEqual([]);
 });
 
 test("the repost button is there, and it's noted if we leave out a part that shows", async ({
@@ -137,13 +145,27 @@ test("notes a part of a comment that's taller than the original's", async ({
   expect((await visits(extension))[0]?.sizes).toEqual([]);
   await page.evaluate((name) => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`[${name}] div[slot=comment] { padding-top: 7px !important; }`);
+    sheet.replaceSync(`[${name}] div[slot=comment] { padding-top: 7px !important; }
+      /* Something shorter in the same place mustn't hide what's taller. */
+      [${name}] details { border-top: 5px solid; }
+      [${name}] summary { outline-offset: 3px; padding-bottom: 9px !important; }
+      [${name}] summary span[style*="50%"] { height: 10px !important; }`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }, OURS);
   await expect
-    .poll(async () => (await visits(extension))[0]?.sizes[0])
-    // More than 7, since the padding also keeps its paragraph's margin inside it.
-    .toMatch(/^ol-shreddit-comment > details > div: \d+ px taller$/);
+    .poll(async () => (await visits(extension))[0]?.sizes ?? [])
+    .toEqual(
+      expect.arrayContaining([
+        // More than 7, since the padding also keeps its paragraph's margin inside it.
+        expect.stringMatching(
+          /^ol-shreddit-comment > details > div: \d+ px taller \(.*padding-top: 7px, not 0px/,
+        ),
+        expect.stringMatching(
+          /^ol-shreddit-comment > details > summary: \d+ px taller \(.*outline/,
+        ),
+        expect.stringMatching(/ > span: -\d+ px taller/),
+      ]),
+    );
 });
 
 test("the comment box is one line until it's used", async ({ visit }) => {

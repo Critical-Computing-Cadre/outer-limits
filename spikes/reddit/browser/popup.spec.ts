@@ -61,16 +61,12 @@ test("marks the open post as changed, shows the results, and puts everything bac
   await popup.getByRole("button", { name: "Only change" }).click();
   await page.bringToFront();
   await expect(page.getByRole("heading", { name: WATERING.title })).toBeVisible();
-  await popup.getByRole("button", { name: "Block all but the activity log" }).click();
-  await page.bringToFront();
-  await expect(page.getByRole("heading", { name: WATERING.title })).toBeVisible();
-  await settle(page);
   await popup.getByRole("button", { name: "Both again" }).click();
   await page.bringToFront();
   await expect(page.getByRole("heading", { name: WATERING.title })).toBeVisible();
   await expect
     .poll(async () => ((await kept(extension, "visit:")) as Visit[]).map((v) => v.parts))
-    .toEqual(["both", "only block", "only change", "all but activity", "both"]);
+    .toEqual(["both", "only block", "only change", "both"]);
 
   await popup.getByRole("button", { name: "Clear results" }).click();
   await expect(popup.getByRole("listitem").filter({ hasText: "Not yet" })).toHaveCount(6);

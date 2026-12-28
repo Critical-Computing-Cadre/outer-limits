@@ -56,6 +56,7 @@ let isLate = false;
 
 async function start(): Promise<void> {
   uncover = coverPosts();
+  for (const name of ["pointerdown", "keydown"]) addEventListener(name, touched, true);
   document.addEventListener(PAGE_SENT, (event) =>
     noteSent(JSON.parse((event as CustomEvent<string>).detail)),
   );
@@ -88,6 +89,13 @@ async function start(): Promise<void> {
   }
 }
 
+/** From now on, what the page sends could be about something this person did. */
+function touched(event: Event): void {
+  if (!event.isTrusted) return;
+  for (const name of ["pointerdown", "keydown"]) removeEventListener(name, touched, true);
+  tell({ type: "touched" });
+}
+
 function showPage(): void {
   uncover?.();
   uncover = undefined;
@@ -96,13 +104,12 @@ function showPage(): void {
 /** Tells the background script which page this is. By the time it answers, its rules are up. */
 async function arrive(): Promise<void> {
   const first = settings === undefined;
-  const arrival = await tell({ type: "arrived", path: location.pathname });
+  const arrival = await tell({ type: "arrived", path: location.pathname, isLoad: first });
   if (!arrival) return;
   settings = arrival.settings;
   if (!first) return;
   actions = arrival.actions;
-  const { second, changedIds, activity } = settings;
-  const detail: GuardSettings = { on: second, changedIds, activity };
+  const detail: GuardSettings = { on: settings.second, changedIds: settings.changedIds };
   document.dispatchEvent(new CustomEvent(SETTINGS_ARRIVED, { detail: JSON.stringify(detail) }));
   // Reddit goes from page to page without a reload, and the browser brings old pages back whole.
   navigation.addEventListener("currententrychange", moved);
@@ -269,8 +276,7 @@ function renameTab(): void {
 
 function partsOf(settings: Settings | undefined): Visit["parts"] {
   if (!settings?.change) return "only block";
-  if (!settings.second) return "only change";
-  return settings.activity ? "all but activity" : "both";
+  return settings.second ? "both" : "only change";
 }
 
 const newVisit = (byClick: boolean): Visit => ({

@@ -15,15 +15,19 @@ function graphql(operation: string, variables: object): void {
   });
 }
 
-function track(info: object[]): void {
-  const request = new XMLHttpRequest();
-  request.open("POST", "/svc/shreddit/events");
-  request.setRequestHeader("content-type", "application/json");
-  // Older code often waits like this. It hears nothing if the request never gets to the end.
-  request.onreadystatechange = () => {
-    if (request.readyState === XMLHttpRequest.DONE && request.status === 200) loadSidebars();
-  };
-  request.send(JSON.stringify({ CSRF: "token", info }));
+function track(info: object[]): Promise<Response> {
+  return fetch("/svc/shreddit/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ CSRF: "token", info }),
+  });
+}
+
+/** The first log of a page that was just loaded. Its answer is the only one with much in it. */
+async function logOpening(): Promise<string> {
+  const id = document.querySelector("shreddit-post[view-context=page]")?.id;
+  const info = [{ action: "load", adblock: { enabled: false }, ...(id && { post: { id } }) }];
+  return (await track(info)).text();
 }
 
 /** Everything the site does once a page, or a new piece of one, is showing. */
@@ -195,13 +199,16 @@ customElements.define(
   },
 );
 
-/** Unlike a feed's next posts, these stay, with what they fetched inside them. */
-async function loadSidebars(): Promise<void> {
+/**
+ * Fetches the sidebars, but only shows them once the first log has had its full answer. Reddit did
+ * the same: with an empty answer it fetched them and never showed them.
+ */
+async function loadSidebars(answer: Promise<string>): Promise<void> {
   // `?stuck` is a page whose sidebars never come.
   if (location.search.includes("stuck")) return;
   for (const partial of document.querySelectorAll("faceplate-partial[loading=programmatic]")) {
-    if (partial.childElementCount > 0) continue;
-    partial.innerHTML = await (await fetch(partial.getAttribute("src") ?? "")).text();
+    const html = await (await fetch(partial.getAttribute("src") ?? "")).text();
+    if ((await answer).length > 2) partial.innerHTML = html;
   }
 }
 
@@ -245,4 +252,5 @@ document.addEventListener("click", (event) => {
   open(link.pathname);
 });
 
+loadSidebars(logOpening());
 arrive();

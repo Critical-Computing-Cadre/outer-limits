@@ -36,26 +36,33 @@ export function watchPaints(): void {
 }
 
 const MOST_LINES = 200;
-const asked: Sent[] = [];
+const sent: Sent[] = [];
+const reads: (Sent & { path: string })[] = [];
 /** Adds to the timeline. The page's own reads come from the browser, and the rest from the guard. */
-export function noteSent(sent: Sent): void {
-  asked.push(sent);
+export function noteSent(write: Sent): void {
+  sent.push(write);
 }
 export function watchReads(): void {
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
       const { host, pathname } = new URL(entry.name);
-      const isRead = host === location.host && pathname.startsWith("/svc/") && !isWrite(pathname);
-      if (!isRead) continue;
-      const took = `in ${Math.round(entry.duration)} ms`;
-      const line = `GET ${describePath(pathname)}, ${entry.responseStatus} ${took}`;
-      noteSent({ at: entry.startTime, line });
+      if (host !== location.host || !pathname.startsWith("/svc/")) continue;
+      const path = describePath(pathname);
+      const line = `GET ${path}, ${entry.responseStatus} in ${Math.round(entry.duration)} ms`;
+      reads.push({ at: entry.startTime, path, line });
     }
   }).observe({ type: "resource", buffered: true });
 }
-/** The browser doesn't say how something was asked for. The guard has told us about the writes. */
-const isWrite = (pathname: string) =>
-  asked.some(({ line }) => line.startsWith(`POST ${describePath(pathname)} `));
+
+/** The browser lists writes among the rest without saying so. The guard has told us about those. */
+function timeline(since: number): string[] {
+  const isWrite = (path: string) => sent.some(({ line }) => line.startsWith(`POST ${path} `));
+  return [...sent, ...reads.filter(({ path }) => !isWrite(path))]
+    .filter(({ at }) => at >= since)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MOST_LINES)
+    .map(({ at, line }) => `${Math.round(at)} ms: ${line}`);
+}
 
 export function lookAround(since: number): Around {
   const partials = [...everyElement(document)].filter((el) => el.matches(PAGE.partial));
@@ -65,11 +72,7 @@ export function lookAround(since: number): Around {
     waiting: partials.filter((el) => el.childElementCount === 0).map(describePartial),
     paints: [...paints],
     marks: marks(),
-    timeline: asked
-      .filter(({ at }) => at >= since)
-      .sort((a, b) => a.at - b.at)
-      .slice(0, MOST_LINES)
-      .map(({ at, line }) => `${Math.round(at)} ms: ${line}`),
+    timeline: timeline(since),
   };
 }
 

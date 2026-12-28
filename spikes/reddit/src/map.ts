@@ -59,8 +59,8 @@ export const WRITES = [
 ] as const;
 
 /**
- * The site's log of what people do. Never let it out in a study: it can hold a new comment's words.
- * The popup can, to find out whether the page is waiting for its answer.
+ * The site's log of what people do. The first one after a page loads says the page was opened, and
+ * Reddit only shows its sidebars once that's been answered. Later ones can hold a comment's words.
  */
 export const ACTIVITY: ReadRule = { method: "POST", path: /^\/svc\/shreddit\/events$/ };
 

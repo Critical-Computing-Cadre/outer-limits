@@ -17,10 +17,9 @@ import {
 
 const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const HALVES = {
-  "only-change": { change: true, second: false, activity: false },
-  "only-block": { change: false, second: true, activity: false },
-  "all-but-activity": { change: true, second: true, activity: true },
-  both: { change: true, second: true, activity: false },
+  "only-change": { change: true, second: false },
+  "only-block": { change: false, second: true },
+  both: { change: true, second: true },
 };
 const LABELS: Record<Line["state"], string> = {
   pass: "Passed",
@@ -40,7 +39,7 @@ async function read(): Promise<Results> {
 }
 
 export async function drawTry(problem?: string): Promise<void> {
-  const { change, second, activity, changedIds } = await readSettings();
+  const { change, second, changedIds } = await readSettings();
   const isOn = changedIds.length > 0;
   const all = await read();
   get("changed").textContent =
@@ -51,9 +50,7 @@ export async function drawTry(problem?: string): Promise<void> {
         ? "Only blocking. The original shows. Just look, and don't press anything on it."
         : !second
           ? "Only changing. Less is blocked. Just look, and don't press anything on it."
-          : activity
-            ? "The site's activity log can get out. Just look, and don't press anything on it."
-            : "One post is changed. Reload any other Reddit page that was already open.");
+          : "One post is changed. Reload any other Reddit page that was already open.");
   get("stop").hidden = !isOn;
   for (const id of Object.keys(HALVES)) get<HTMLButtonElement>(id).disabled = !isOn;
   get("results").replaceChildren(

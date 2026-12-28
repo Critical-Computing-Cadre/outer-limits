@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
+import type { SeenRequest } from "../src/requests.ts";
 import { CHANGED, ORDINARY, pathOf } from "../stand-in/posts.ts";
-import { about, expect, kept, settle, test } from "./extension.ts";
+import { about, afterOpening, expect, kept, settle, test } from "./extension.ts";
 
 const CHANGED_PAGE = pathOf(CHANGED);
 const post = (page: Page, id: string) => page.locator(`shreddit-post[id="${id}"]`);
@@ -52,7 +53,7 @@ test("a comment on a changed post never arrives", async ({ visit, standIn, exten
   await composer(page).pressSequentially("my words");
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await settle(page);
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
   expect(await kept(extension, "action:")).toEqual([
     { kind: "comment", target: CHANGED, value: "my words" },
   ]);
@@ -62,7 +63,7 @@ test("typing a comment on a changed post sends nothing", async ({ visit, standIn
   const page = await visit(CHANGED_PAGE);
   await composer(page).pressSequentially("half a thought", { delay: 30 });
   await settle(page);
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
 });
 
 test("a comment on a real post arrives, words and all", async ({ visit, standIn }) => {
@@ -232,28 +233,75 @@ test("a request we stop still finishes, like one that worked", async ({ visit, s
     fetched: { ok: true, url, json: {} },
     again: ["{}", true],
   });
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
 });
 
-test("the site's activity log can be let out by itself, to compare", async ({ visit, standIn }) => {
-  const page = await visit(CHANGED_PAGE, { first: false, activity: true });
-  await upvote(page, CHANGED).click();
-  await voteAroundTheGuard(page);
-  expect(standIn.writes.length).toBeGreaterThan(0);
-  const paths = standIn.writes.map((write) => new URL(write.url).pathname);
-  expect(new Set(paths)).toEqual(new Set(["/svc/shreddit/events"]));
+const LOG = "/svc/shreddit/events";
+const logs = (writes: SeenRequest[]) => writes.filter((write) => write.url.endsWith(LOG));
+
+for (const path of ["/", CHANGED_PAGE]) {
+  const where = path === "/" ? "the feed" : "a changed post's page";
+
+  test(`the first log of ${where} goes, and no later one about the post`, async ({
+    visit,
+    standIn,
+    extension,
+  }) => {
+    const page = await visit(path);
+    await settle(page);
+    const isOpening = (write: SeenRequest) => afterOpening([write]).length === 0;
+    expect(logs(standIn.writes).filter(isOpening)).toHaveLength(1);
+    const before = standIn.writes.length;
+    const sendLog = (postId: string) =>
+      fetch("/svc/shreddit/events", {
+        method: "POST",
+        body: JSON.stringify({ info: [{ action: "load", post: { id: postId } }] }),
+      });
+    await page.evaluate(sendLog, CHANGED);
+    // The browser has shut the way out again too, for what the guard can't see.
+    await sendAroundTheGuard(page, LOG, { info: [{ action: "view" }] });
+    const later = standIn.writes.slice(before);
+    expect(later.filter(isOpening)).toEqual([]);
+    // In a feed, only the guard is up, and this one names no changed post.
+    expect(later).toHaveLength(path === "/" ? 1 : 0);
+    expect(await kept(extension, "leak:")).toEqual([]);
+  });
+}
+
+test("not even the first log goes once someone has pressed something", async ({
+  visit,
+  standIn,
+}) => {
+  const page = await visit(pathOf(ORDINARY));
+  await settle(page);
+  const before = standIn.writes.length;
+  // The post arrives late, and the page's code after it.
+  await page.goto(`${standIn.url}${CHANGED_PAGE}?late=800`, { waitUntil: "commit" });
+  await page.keyboard.press("a");
+  await page.waitForLoadState();
+  await settle(page);
+  // The page being left may still have had something of its own to say.
+  expect(standIn.writes.slice(before).filter((w) => JSON.stringify(w).includes("1chang"))).toEqual(
+    [],
+  );
 });
 
-/** A vote sent from inside a new frame, where our guard on the page's own functions isn't. */
-async function voteAroundTheGuard(page: Page): Promise<void> {
-  await page.evaluate((postId) => {
-    const frame = document.body.appendChild(document.createElement("iframe"));
-    const body = JSON.stringify({ operation: "UpdatePostVoteState", variables: { postId } });
-    const url = `${location.origin}/svc/shreddit/graphql`;
-    frame.contentWindow?.fetch(url, { method: "POST", body }).catch(() => {});
-  }, CHANGED);
+/** Sent from inside a new frame, where our guard on the page's own functions isn't. */
+async function sendAroundTheGuard(page: Page, path: string, value: object): Promise<void> {
+  await page.evaluate(
+    ([url, body]) => {
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      frame.contentWindow?.fetch(location.origin + url, { method: "POST", body }).catch(() => {});
+    },
+    [path, JSON.stringify(value)] as const,
+  );
   await settle(page);
 }
+const voteAroundTheGuard = (page: Page) =>
+  sendAroundTheGuard(page, "/svc/shreddit/graphql", {
+    operation: "UpdatePostVoteState",
+    variables: { postId: CHANGED },
+  });
 
 test("on a changed post's page, the browser stops what the guard can't see", async ({
   visit,
@@ -262,7 +310,7 @@ test("on a changed post's page, the browser stops what the guard can't see", asy
 }) => {
   const page = await visit(CHANGED_PAGE);
   await voteAroundTheGuard(page);
-  expect(standIn.writes).toEqual([]);
+  expect(afterOpening(standIn.writes)).toEqual([]);
   expect(await kept(extension, "leak:")).toEqual([]);
 });
 

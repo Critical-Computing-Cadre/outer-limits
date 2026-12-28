@@ -155,15 +155,36 @@ export function sizeDifferences(copy: Element): string[] {
       },
     ];
   });
-  const isTaller = parts.filter(({ taller }) => taller !== 0).map(({ el }) => el);
   return parts.flatMap(({ el, taller, lower }) => {
     // What holds a taller part is taller too, which says nothing new.
-    const isCause = taller !== 0 && !isTaller.some((other) => other !== el && el.contains(other));
+    const isPassedOn = parts.some(
+      (other) =>
+        other.el !== el && el.contains(other.el) && Math.sign(other.taller) === Math.sign(taller),
+    );
     return [
-      ...(isCause ? [`${whereIs(el)}: ${taller} px taller`] : []),
+      ...(taller !== 0 && !isPassedOn
+        ? [`${whereIs(el)}: ${taller} px taller${styleDifferences(el)}`]
+        : []),
       ...(lower !== 0 ? [`${whereIs(el)}: ${lower} px lower`] : []),
     ];
   });
+}
+
+/** Follow from its size, from being hidden, or from whose vote it shows, so they explain nothing. */
+const NOT_A_CAUSE =
+  /^(width|height|(inline|block)-size|top|right|bottom|left|inset.*|(perspective|transform)-origin|visibility|pointer-events|.*color.*|background.*|-webkit-.*)$/;
+/** The first few styles a part of a copy doesn't have in common with the original. */
+function styleDifferences(el: Element): string {
+  const source = sources.get(el);
+  if (!source) return "";
+  const [wanted, now] = [getComputedStyle(source), getComputedStyle(el)];
+  const plain = (value: string) => (/^[\w .%-]{1,40}$/.test(value) ? value : "something else");
+  const found = [...wanted]
+    .filter((name) => !NOT_A_CAUSE.test(name))
+    .map((name) => [name, now.getPropertyValue(name), wanted.getPropertyValue(name)] as const)
+    .filter(([, ours, theirs]) => ours !== theirs)
+    .map(([name, ours, theirs]) => `${name}: ${plain(ours)}, not ${plain(theirs)}`);
+  return found.length > 0 ? ` (${found.slice(0, 8).join("; ")})` : "";
 }
 
 /** The parts of an original that show, but that we left out of its copy, by the site's own names. */

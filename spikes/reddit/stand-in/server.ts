@@ -25,8 +25,11 @@ export async function startStandIn(): Promise<StandIn> {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
     if (request.method !== "GET") {
-      writes.push(await received(request, url));
-      response.setHeader("content-type", "application/json").end("{}");
+      const write = await received(request, url);
+      writes.push(write);
+      const isLog = url.pathname === "/svc/shreddit/events";
+      response.setHeader("content-type", isLog ? "text/plain" : "application/json");
+      response.end(isOpeningLog(write) ? "x".repeat(1735) : "{}");
       return;
     }
     if (url.pathname === "/page.js") {
@@ -80,6 +83,10 @@ export async function startStandIn(): Promise<StandIn> {
       }),
   };
 }
+
+/** Whether this is the log a page sends when it has just loaded. */
+export const isOpeningLog = (write: SeenRequest): boolean =>
+  JSON.stringify(write.body.value ?? "").includes('"action":"load"');
 
 async function received(request: IncomingMessage, url: URL): Promise<SeenRequest> {
   const chunks: Buffer[] = [];

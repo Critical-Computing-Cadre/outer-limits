@@ -40,8 +40,6 @@ export type Settings = {
   change: boolean;
   first: boolean;
   second: boolean;
-  /** Lets the site's log of what people do past the second barrier. Only for comparing. */
-  activity: boolean;
 };
 export const NOTHING_CHANGED: Settings = {
   changedIds: [],
@@ -49,7 +47,6 @@ export const NOTHING_CHANGED: Settings = {
   change: false,
   first: true,
   second: true,
-  activity: false,
 };
 
 export async function readSettings(): Promise<Settings> {
@@ -78,7 +75,7 @@ export type Visit = {
   missing: string[];
   drawn: boolean;
   /** Which halves were on. Only a page with both counts towards the results. */
-  parts: "both" | "only change" | "only block" | "all but activity";
+  parts: "both" | "only change" | "only block";
   around: Around;
   /** The place in the feed of the post we added. */
   addedAt: number | null;
@@ -86,7 +83,8 @@ export type Visit = {
 
 /** What the pages tell the background script. */
 export type Message =
-  | { type: "arrived"; path: string }
+  | { type: "arrived"; path: string; isLoad: boolean }
+  | { type: "touched" }
   | { type: "acted"; action: Action }
   | { type: "visited"; visit: Visit }
   | { type: "saw"; seen: Seen[] };
